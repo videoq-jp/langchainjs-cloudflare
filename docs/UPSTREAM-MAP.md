@@ -6,6 +6,23 @@ matrix records the review of source responsibilities and upstream unit-test grou
 It does not assert that Python test counts translate one-for-one to TypeScript,
 or that mocked model responses prove hosted-model quality.
 
+## Release baseline
+
+npm releases use independent SemVer so TypeScript fixes can be released without
+waiting for a Python release. The initial npm `0.1.0` port references:
+
+| Python distribution                  | Version at the pinned commit |
+| ------------------------------------ | ---------------------------- |
+| `langchain-cloudflare`               | `0.4.4`                      |
+| `langgraph-checkpoint-cloudflare-d1` | `0.1.6`                      |
+| `langmem-cloudflare-vectorize`       | `0.1.2`                      |
+
+For each upstream sync, update this table and the submodule together, rerun the
+Python differential, binding, workerd and packaged consumer checks, and record
+the changes and any remaining gaps in the changelog. This table identifies the
+reference baseline; the matrix below describes tested behavior and differences.
+The project is an unofficial port and is not endorsed by Cloudflare.
+
 ## Integration and test correspondence
 
 | Upstream responsibility / test group                                                                     | TS implementation and evidence                                                                                                                                                                                                                                                                                                 |

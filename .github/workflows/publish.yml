@@ -1,0 +1,76 @@
+name: Publish npm
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full main commit SHA with successful CI
+        required: true
+        type: string
+      version:
+        description: Exact package.json version
+        required: true
+        type: string
+      channel:
+        description: npm distribution tag
+        required: true
+        type: choice
+        options: [alpha, rc, latest]
+      dry_run:
+        description: Prepare and inspect without publishing
+        required: true
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+env:
+  INPUT_COMMIT: ${{ inputs.commit }}
+  INPUT_VERSION: ${{ inputs.version }}
+  INPUT_CHANNEL: ${{ inputs.channel }}
+  DRY_RUN: ${{ inputs.dry_run }}
+jobs:
+  prepare:
+    if: github.repository == 'videoq-jp/langchainjs-cloudflare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/release.mjs prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        with:
+          name: npm-release
+          path: ${{ runner.temp }}/cloudflare-release/
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+        with:
+          name: npm-release
+          path: release
+      - run: node verify.mjs publish
+        working-directory: release
+      - run: node release/verify.mjs verify release

@@ -27,6 +27,7 @@ jobs:
       - run: npm run check:upstream
       - run: npm run typecheck
       - run: npm run typecheck:contracts
+      - run: node --test scripts/release-checks.mjs
       - run: npm test
       - run: npm run test:workers
       - run: npm run test:package

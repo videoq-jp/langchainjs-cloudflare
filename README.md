@@ -126,3 +126,8 @@ AI Gateway dynamic routes over REST require `endpointFormat: 'openai_compatible'
 For `model: 'cloudflare/auto'`, also provide `aiGateway` and `aigAllowedModels`
 containing Workers AI model IDs. Responses record `requested_model` separately
 from the resolved `model_name`; unknown routed identities remain `null`.
+
+## Releases
+
+See [OIDC publishing and release verification](docs/RELEASING.md) for the exact
+GitHub/npm trust settings, dry runs and publication checks.
