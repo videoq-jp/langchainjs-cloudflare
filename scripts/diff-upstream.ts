@@ -14,7 +14,7 @@
  *   current=<sha>
  *   latest=<sha>
  */
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,15 +24,15 @@ const ROOT = join(__dirname, "..");
 const SUBMODULE = join(ROOT, "upstream", "langchain-cloudflare");
 
 // Only these upstream paths matter for the JS port; ignore upstream
-// test/doc/CI-only churn that has no corresponding TypeScript surface.
+// repository-root churn; package tests and documentation remain watched.
 const WATCHED_PATHS = [
   "libs/langchain-cloudflare/",
   "libs/langgraph-checkpoint-cloudflare-d1/",
   "libs/langmem-cloudflare-vectorize/",
 ];
 
-function git(args: string, cwd = SUBMODULE): string {
-  return execSync(`git ${args}`, { cwd, encoding: "utf8" }).trim();
+function git(args: string[], cwd = SUBMODULE): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
 function setOutput(name: string, value: string): void {
@@ -49,13 +49,14 @@ function main(): void {
     process.exit(1);
   }
 
-  const current = git("rev-parse HEAD");
-  git("fetch origin --quiet");
-  const defaultBranch = git("rev-parse --abbrev-ref origin/HEAD").replace(
-    "origin/",
-    "",
-  );
-  const latest = git(`rev-parse origin/${defaultBranch}`);
+  const current = git(["rev-parse", "HEAD"]);
+  git(["fetch", "origin", "--quiet"]);
+  const defaultBranch = git([
+    "rev-parse",
+    "--abbrev-ref",
+    "origin/HEAD",
+  ]).replace("origin/", "");
+  const latest = git(["rev-parse", `origin/${defaultBranch}`]);
 
   console.log("Upstream update check: cloudflare/langchain-cloudflare\n");
   console.log(`Current (pinned): ${current}`);
@@ -70,7 +71,7 @@ function main(): void {
     return;
   }
 
-  const changedAll = git(`diff --name-only ${current} ${latest}`)
+  const changedAll = git(["diff", "--name-only", current, latest])
     .split("\n")
     .filter(Boolean);
   const changed = changedAll.filter((f) =>
@@ -92,9 +93,13 @@ function main(): void {
   for (const f of changed) console.log(`- ${f}`);
 
   console.log("\nUpstream commits touching those paths:");
-  const log = git(
-    `log --oneline ${current}..${latest} -- ${WATCHED_PATHS.join(" ")}`,
-  );
+  const log = git([
+    "log",
+    "--oneline",
+    `${current}..${latest}`,
+    "--",
+    ...WATCHED_PATHS,
+  ]);
   console.log(
     log || "(no direct commits; changes may have arrived via a merge)",
   );

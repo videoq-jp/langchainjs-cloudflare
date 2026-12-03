@@ -40,10 +40,15 @@ function defined(record: AnyRecord): AnyRecord {
 function merge(base: AnyRecord, override: AnyRecord): AnyRecord {
   const result = { ...base };
   for (const [key, value] of Object.entries(override))
-    result[key] =
-      value && typeof value === "object" && !Array.isArray(value)
-        ? merge(result[key] ?? {}, value)
-        : value;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      writable: true,
+      configurable: true,
+      value:
+        value && typeof value === "object" && !Array.isArray(value)
+          ? merge(Object.hasOwn(result, key) ? (result[key] ?? {}) : {}, value)
+          : value,
+    });
   return result;
 }
 export class CloudflareAISearchRetriever extends BaseRetriever {

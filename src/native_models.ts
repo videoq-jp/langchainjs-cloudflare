@@ -31,10 +31,18 @@ export interface NativeInput {
   options?: Json;
 }
 export interface NativeCallOptions extends BaseChatModelCallOptions {
+  booleanThreshold?: number;
   response_format?: Json;
   nativeOutputTool?: Json;
   reference_date?: string;
   options?: Json;
+}
+export interface NativeStructuredOutputOptions<
+  I extends boolean = false,
+> extends StructuredOutputMethodOptions<I> {
+  extractionModel?: CloudflareWorkersAIExtractionModel;
+  decisionModel?: CloudflareWorkersAIDecisionModel;
+  booleanThreshold?: number;
 }
 export interface NativeModelOptions
   extends BaseChatModelParams, CloudflareConnection {
@@ -197,12 +205,16 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
       throw new Error("booleanThreshold must be between 0 and 1");
     this.transport = new WorkersAITransport(options);
   }
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return this.constructor.name + "(" + this.model + ")";
+  }
   _llmType() {
     return "cloudflare_workersai_native";
   }
   override get callKeys() {
     return [
       ...super.callKeys,
+      "booleanThreshold",
       "response_format",
       "nativeOutputTool",
       "reference_date",
@@ -245,6 +257,12 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
         "Native models require one declarative function schema, not executable tools",
       );
     const spec = (tools[0] as Json).function;
+    const choice = kwargs?.tool_choice;
+    if (
+      choice &&
+      !["any", "required", "auto", spec.name].includes(String(choice))
+    )
+      throw new Error("Unsupported native output tool choice");
     compileNativeSchema(spec.parameters);
     return this.withConfig({ ...kwargs, nativeOutputTool: spec });
   }
@@ -252,38 +270,41 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
     T extends Record<string, any> = Record<string, any>,
   >(
     schema: SerializableSchema<T> | ZodV3Like<T> | ZodV4Like<T> | Json,
-    config?: StructuredOutputMethodOptions<false>,
+    config?: NativeStructuredOutputOptions<false>,
   ): Runnable<BaseLanguageModelInput | NativeInput, T>;
   override withStructuredOutput<
     T extends Record<string, any> = Record<string, any>,
   >(
     schema: SerializableSchema<T> | ZodV3Like<T> | ZodV4Like<T> | Json,
-    config: StructuredOutputMethodOptions<true>,
+    config: NativeStructuredOutputOptions<true>,
   ): Runnable<
-    BaseLanguageModelInput,
+    BaseLanguageModelInput | NativeInput,
     { raw: any; parsed: T; parsing_error?: unknown }
   >;
   override withStructuredOutput<
     T extends Record<string, any> = Record<string, any>,
   >(
     schema: SerializableSchema<T> | ZodV3Like<T> | ZodV4Like<T> | Json,
-    config: StructuredOutputMethodOptions<boolean> = {},
+    config: NativeStructuredOutputOptions<boolean> = {},
   ): Runnable<BaseLanguageModelInput | NativeInput, any> {
     if (config.strict)
       throw new Error(
         "Native output is validated locally; strict provider decoding is unavailable",
       );
+    const threshold = config.booleanThreshold ?? this.booleanThreshold;
+    if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1)
+      throw new Error("booleanThreshold must be between 0 and 1");
     const document = toJsonSchema(schema) as Json;
     const fields = compileNativeSchema(document);
     const validator = new Validator(document);
     const extraction =
       this instanceof CloudflareWorkersAIExtractionModel
         ? this
-        : this.options.extractionModel;
+        : (config.extractionModel ?? this.options.extractionModel);
     const decision =
       this instanceof CloudflareWorkersAIDecisionModel
         ? this
-        : this.options.decisionModel;
+        : (config.decisionModel ?? this.options.decisionModel);
     const extractionFields = Object.fromEntries(
       fields
         .filter((field) => !["noul", "choice"].includes(field.spec.type))
@@ -394,7 +415,7 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
                 answer.noul > 1
               )
                 throw new Error("Invalid native boolean probability");
-              value = answer.noul > this.booleanThreshold;
+              value = answer.noul > threshold;
             } else if (field.choices) {
               if (!Object.hasOwn(field.choices, answer.choice))
                 throw new Error("Unknown native choice");
@@ -460,16 +481,34 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
     let schema =
       spec?.parameters ?? format?.json_schema?.schema ?? format?.json_schema;
     const instructions: string[] = [],
-      sources: string[] = [],
+      sources: { role: string; text: string }[] = [],
       images: NativeMedia[] = [];
+    const outputIds = new Set<string>();
     for (const message of messages) {
-      if (
-        message.type === "tool" ||
-        (message.type === "ai" && (message as AIMessage).tool_calls?.length)
-      )
-        throw new Error(
-          "Native models do not consume application tool histories",
+      if (message.type === "ai" && (message as AIMessage).tool_calls?.length) {
+        const calls = (message as AIMessage).tool_calls!;
+        if (!spec || calls.some((call) => call.name !== spec.name))
+          throw new Error(
+            "Native models do not consume application tool histories",
+          );
+        for (const call of calls) if (call.id) outputIds.add(call.id);
+        instructions.push(
+          "Previous structured answer: " + JSON.stringify(calls),
         );
+        continue;
+      }
+      if (message.type === "tool" || message.type === "function") {
+        const id = (message as unknown as { tool_call_id?: string })
+          .tool_call_id;
+        if (!id || !outputIds.has(id))
+          throw new Error(
+            "Native models do not consume application tool histories",
+          );
+        instructions.push(
+          "Structured-output validation feedback: " + String(message.content),
+        );
+        continue;
+      }
       const texts: string[] = [];
       for (const block of typeof message.content === "string"
         ? [{ type: "text", text: message.content }]
@@ -490,20 +529,41 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
         } else throw new Error("Unsupported native message content");
       }
       if (message.type === "system") instructions.push(texts.join("\n"));
-      else sources.push(texts.join("\n"));
+      else
+        sources.push({
+          role:
+            message.type === "human"
+              ? "user"
+              : message.type === "ai"
+                ? "assistant"
+                : message.type,
+          text: texts.join("\n"),
+        });
     }
     if (instructions.length)
       schema = {
         ...schema,
         description: [schema.description ?? "", ...instructions].join("\n"),
       };
-    if (!sources.join("").trim() && !images.length)
+    if (
+      !sources
+        .map((source) => source.text)
+        .join("")
+        .trim() &&
+      !images.length
+    )
       throw new Error("Native input requires source text or images");
     const result = await this.withStructuredOutput(schema, {
       includeRaw: true,
+      booleanThreshold: options.booleanThreshold,
     }).invoke(
       {
-        state: sources.join("\n\n"),
+        state:
+          sources.length === 1
+            ? sources[0].text
+            : sources
+                .map((source) => source.role + ": " + source.text)
+                .join("\n\n"),
         ...(images.length ? { images } : {}),
         ...(options.reference_date
           ? { reference_date: options.reference_date }
@@ -568,7 +628,17 @@ export class CloudflareWorkersAIDecisionModel extends WorkersAINativeModel {
       this.model !== "@cf/cloudflare/clef-omni"
     )
       throw new Error("Audio and video require clef-omni");
-    return this.run({ model: this.model.split("/").at(-1), ...input }, signal);
+    return this.run(
+      {
+        model: this.model.split("/").at(-1),
+        state: input.state,
+        questions: input.questions,
+        images: input.images,
+        audio: input.audio,
+        videos: input.videos,
+      },
+      signal,
+    );
   }
 }
 export interface ExtractionInput {
@@ -585,6 +655,16 @@ export class CloudflareWorkersAIExtractionModel extends WorkersAINativeModel {
       throw new Error("Unsupported extraction model");
   }
   async extract(input: ExtractionInput, signal?: AbortSignal): Promise<Json> {
-    return this.run({ model: "clairic", state: "", ...input }, signal);
+    return this.run(
+      {
+        model: "clairic",
+        state: input.state ?? "",
+        fields: input.fields,
+        images: input.images,
+        reference_date: input.reference_date,
+        options: input.options,
+      },
+      signal,
+    );
   }
 }

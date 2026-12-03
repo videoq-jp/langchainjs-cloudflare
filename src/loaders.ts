@@ -18,8 +18,16 @@ export type BrowserRunMode =
   | "pdf"
   | "snapshot"
   | "accessibilityTree";
+export interface BrowserRunResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly headers: { get(name: string): string | null };
+  readonly body: { cancel(reason?: unknown): Promise<void> } | null;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
 export interface BrowserRunBinding {
-  quickAction(action: string, params: Json): Promise<Response>;
+  quickAction(action: string, params: Json): Promise<BrowserRunResponse>;
 }
 export interface BrowserRunOptions extends Partial<CloudflareRESTOptions> {
   binding?: BrowserRunBinding;
@@ -64,14 +72,14 @@ class BrowserRunClient {
       signal?: AbortSignal;
       query?: Record<string, string>;
     } = {},
-  ): Promise<Response> {
+  ): Promise<BrowserRunResponse> {
     const c = this.options;
     const timeout = AbortSignal.timeout(c.requestTimeoutMs ?? 60000);
     const signal = options.signal
       ? AbortSignal.any([options.signal, timeout])
       : timeout;
     signal.throwIfAborted();
-    let response: Response;
+    let response: BrowserRunResponse;
     if (c.binding)
       response = await withAbort(
         c.binding.quickAction(action, body ?? {}),

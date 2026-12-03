@@ -110,3 +110,14 @@ in progress; this is not yet a feature-complete release.
 Run `npm run test:workers` for local workerd verification. It uses native RPC test
 services and real local D1; it does not call paid hosted models. Workers graph
 initialization is explained in [PORTING.md](docs/PORTING.md#workers-graph-initialization).
+
+Cloudflare's actual binding types are checked with `npm run typecheck:contracts`.
+For strict NodeNext consumers, include `ESNext.Disposable` alongside your ES/DOM
+TypeScript libs (required by LangChain Core declarations). Upstream model behavior
+and native schema compilation are checked against fixtures generated from the
+pinned Python code; see [the differential checks](docs/PORTING.md#differential-and-interoperability-checks).
+
+AI Gateway dynamic routes over REST require `endpointFormat: 'openai_compatible'`.
+For `model: 'cloudflare/auto'`, also provide `aiGateway` and `aigAllowedModels`
+containing Workers AI model IDs. Responses record `requested_model` separately
+from the resolved `model_name`; unknown routed identities remain `null`.

@@ -74,4 +74,15 @@ describe("Vectorize LangGraph memory", () => {
     expect(embedDocuments).toHaveBeenCalledWith(["only this"]);
     expect(await store.listNamespaces()).toEqual([]);
   });
+  it("keeps namespace labels and key delimiters collision-free", async () => {
+    const { store } = memory();
+    expect(await store.generateVectorId(["a/b"], "k")).not.toBe(
+      await store.generateVectorId(["a", "b"], "k"),
+    );
+    expect(await store.generateVectorId(["a:b"], "c")).not.toBe(
+      await store.generateVectorId(["a"], "b:c"),
+    );
+    await store.put(["a/b"], "k", { value: 1 });
+    expect((await store.get(["a/b"], "k"))?.namespace).toEqual(["a/b"]);
+  });
 });

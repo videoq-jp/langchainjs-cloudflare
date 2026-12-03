@@ -83,3 +83,30 @@ describe("structured output", () => {
     ).rejects.toThrow("network");
   });
 });
+
+describe("Standard Schema interoperability", () => {
+  it("uses the standard JSON input schema and runs asynchronous validation", async () => {
+    const document = {
+      type: "object",
+      properties: { answer: { type: "string" } },
+      required: ["answer"],
+    };
+    const schema = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        jsonSchema: { input: () => document, output: () => document },
+        validate: async (value: any) => ({
+          value: { answer: value.answer.toUpperCase() },
+        }),
+      },
+    };
+    const model = new ChatCloudflareWorkersAI({
+      model: "@cf/google/gemma-4",
+      binding: { run: async () => ({ response: '{"answer":"yes"}' }) },
+    });
+    expect(await model.withStructuredOutput(schema).invoke("q")).toEqual({
+      answer: "YES",
+    });
+  });
+});

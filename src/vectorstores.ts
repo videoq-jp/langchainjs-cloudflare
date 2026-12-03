@@ -10,10 +10,13 @@ import {
 import { CloudflareD1Client, type D1Options } from "./d1.js";
 export interface VectorizeVector {
   id: string;
-  values?: number[];
+  values?: number[] | Float32Array | Float64Array;
   metadata?: Record<string, any>;
   namespace?: string;
 }
+export type VectorizeInputVector = VectorizeVector & {
+  values: number[] | Float32Array | Float64Array;
+};
 export interface VectorizeMatch extends VectorizeVector {
   score: number;
 }
@@ -22,8 +25,8 @@ export interface VectorizeMutation {
   count?: number;
 }
 export interface VectorizeBinding {
-  insert(vectors: VectorizeVector[]): Promise<VectorizeMutation>;
-  upsert(vectors: VectorizeVector[]): Promise<VectorizeMutation>;
+  insert(vectors: VectorizeInputVector[]): Promise<VectorizeMutation>;
+  upsert(vectors: VectorizeInputVector[]): Promise<VectorizeMutation>;
   query(
     vector: number[],
     options: Record<string, any>,
@@ -259,7 +262,7 @@ export class CloudflareVectorize extends VectorStore {
           metadata: {
             ...vector.metadata,
             ...(vector.namespace ? { _namespace: vector.namespace } : {}),
-            ...(vector.values ? { _values: vector.values } : {}),
+            ...(vector.values ? { _values: Array.from(vector.values) } : {}),
           },
         }),
     );

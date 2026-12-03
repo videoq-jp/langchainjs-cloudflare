@@ -19,7 +19,7 @@ export class CloudflareVectorizeBaseStore extends BaseStore {
   async generateVectorId(namespace: string[], key: string): Promise<string> {
     const digest = await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(`${namespace.join("/")}:${key}`),
+      new TextEncoder().encode(JSON.stringify([namespace, key])),
     );
     return Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -29,9 +29,11 @@ export class CloudflareVectorizeBaseStore extends BaseStore {
     const metadata = document.metadata;
     const value = JSON.parse(metadata.data ?? "{}");
     return {
-      namespace: metadata.namespace
-        ? String(metadata.namespace).split("/")
-        : [],
+      namespace: metadata.namespace_parts
+        ? JSON.parse(metadata.namespace_parts)
+        : metadata.namespace
+          ? String(metadata.namespace).split("/")
+          : [],
       key: String(metadata.key ?? ""),
       value,
       createdAt: new Date(metadata.created_at),
@@ -62,6 +64,7 @@ export class CloudflareVectorizeBaseStore extends BaseStore {
           pageContent: text,
           metadata: {
             namespace: operation.namespace.join("/"),
+            namespace_parts: JSON.stringify(operation.namespace),
             key: operation.key,
             data: JSON.stringify(value),
             created_at: previous?.metadata.created_at ?? now,

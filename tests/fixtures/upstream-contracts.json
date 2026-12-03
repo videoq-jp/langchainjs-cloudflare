@@ -1,0 +1,445 @@
+{
+  "upstreamCommit": "e52f39b35154d7a4f69506911ba0882be146c7b5",
+  "modelBehaviors": [
+    {
+      "model": "@cf/zai/glm-5.3",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/zai/glm-4.7-flash",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [
+          "max_tokens",
+          "repetition_penalty"
+        ],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/google/gemma-4",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": true,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/openai/gpt-oss-120b",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": true,
+        "json_schema_mode": "json_schema_rf"
+      }
+    },
+    {
+      "model": "@cf/deepseek/model",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/ibm/inkling",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [
+          "tool_choice"
+        ],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/moonshot/kimi",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/meta/llama-3.3",
+      "behavior": {
+        "embed_tool_calls_in_content": true,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": false,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/mistral/model",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [
+          "tool_choice"
+        ],
+        "response_format_param": "guided_json",
+        "supports_reasoning_content": false,
+        "use_json_object_for_structured_output": true,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/nvidia/nemotron",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "@cf/qwen/qwen3",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": true,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "unknown",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": false,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "dynamic/mistral-backup",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": false,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    },
+    {
+      "model": "cloudflare/auto",
+      "behavior": {
+        "embed_tool_calls_in_content": false,
+        "unsupported_params": [],
+        "response_format_param": "response_format",
+        "supports_reasoning_content": false,
+        "use_json_object_for_structured_output": false,
+        "json_schema_mode": "json_object"
+      }
+    }
+  ],
+  "nativeSchemas": [
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "flag": {
+            "type": "boolean"
+          }
+        }
+      },
+      "fields": [
+        {
+          "path": [
+            "text"
+          ],
+          "key": "f0",
+          "spec": {
+            "instructions": "Field text.",
+            "type": "text"
+          },
+          "choices": null
+        },
+        {
+          "path": [
+            "count"
+          ],
+          "key": "f1",
+          "spec": {
+            "instructions": "Field count.",
+            "type": "number",
+            "decimals": 0
+          },
+          "choices": null
+        },
+        {
+          "path": [
+            "flag"
+          ],
+          "key": "f2",
+          "spec": {
+            "instructions": "Field flag.",
+            "type": "noul"
+          },
+          "choices": null
+        }
+      ]
+    },
+    {
+      "schema": {
+        "type": "object",
+        "description": "Invoice",
+        "properties": {
+          "nested": {
+            "type": "object",
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Details"
+          }
+        }
+      },
+      "fields": [
+        {
+          "path": [
+            "nested",
+            "tags"
+          ],
+          "key": "f0",
+          "spec": {
+            "instructions": "Field nested.tags. Invoice Details",
+            "type": "list",
+            "items": "text"
+          },
+          "choices": null
+        }
+      ]
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "optional": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ]
+          }
+        }
+      },
+      "fields": [
+        {
+          "path": [
+            "optional"
+          ],
+          "key": "f0",
+          "spec": {
+            "instructions": "Field optional.",
+            "type": "choice",
+            "criteria": {
+              "c0": "true",
+              "c1": "false",
+              "c2": "No applicable value is stated or determined"
+            }
+          },
+          "choices": {
+            "c0": true,
+            "c1": false,
+            "c2": null
+          }
+        },
+        {
+          "path": [
+            "choice"
+          ],
+          "key": "f1",
+          "spec": {
+            "instructions": "Field choice.",
+            "type": "choice",
+            "criteria": {
+              "c0": "\"a\"",
+              "c1": "\"b\""
+            }
+          },
+          "choices": {
+            "c0": "a",
+            "c1": "b"
+          }
+        }
+      ]
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "fields": [
+        {
+          "path": [
+            "date"
+          ],
+          "key": "f0",
+          "spec": {
+            "instructions": "Field date.",
+            "type": "date"
+          },
+          "choices": null
+        },
+        {
+          "path": [
+            "time"
+          ],
+          "key": "f1",
+          "spec": {
+            "instructions": "Field time.",
+            "type": "datetime"
+          },
+          "choices": null
+        }
+      ]
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "$ref": "#/$defs/Name"
+          }
+        },
+        "$defs": {
+          "Name": {
+            "type": "string",
+            "description": "Name"
+          }
+        }
+      },
+      "fields": [
+        {
+          "path": [
+            "ref"
+          ],
+          "key": "f0",
+          "spec": {
+            "instructions": "Field ref. Name",
+            "type": "text"
+          },
+          "choices": null
+        }
+      ]
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "objects": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "error": "Unsupported structured-output field 'objects': only lists of plain strings are supported"
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "optional": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "error": "Unsupported structured-output field 'optional': optional objects require an explicit presence decision"
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "recursive": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "$defs": {
+          "Node": {
+            "type": "object",
+            "properties": {
+              "next": {
+                "$ref": "#/$defs/Node"
+              }
+            }
+          }
+        }
+      },
+      "error": "Unsupported structured-output field 'recursive.next': external or recursive references"
+    }
+  ]
+}

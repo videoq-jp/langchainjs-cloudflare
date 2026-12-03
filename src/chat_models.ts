@@ -11,6 +11,7 @@ import {
   BaseChatModel,
   type BaseChatModelCallOptions,
   type BaseChatModelParams,
+  type LangSmithParams,
   type BindToolsInput,
 } from "@langchain/core/language_models/chat_models";
 import {
@@ -23,7 +24,12 @@ import {
 import { ChatGenerationChunk, type ChatResult } from "@langchain/core/outputs";
 import type { CallbackManagerForLLMRun } from "@langchain/core/callbacks/manager";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
-import { WorkersAITransport, type CloudflareConnection } from "./transport.js";
+import {
+  WorkersAITransport,
+  responseModelMetadata,
+  type EndpointFormat,
+  type CloudflareConnection,
+} from "./transport.js";
 import { getModelBehavior } from "./model-behavior.js";
 
 type RecordValue = Record<string, any>;
@@ -38,6 +44,7 @@ export interface ChatCloudflareWorkersAICallOptions extends BaseChatModelCallOpt
 export interface ChatCloudflareWorkersAIParams
   extends BaseChatModelParams, CloudflareConnection {
   model: string;
+  endpointFormat?: EndpointFormat;
   temperature?: number;
   maxTokens?: number;
   modelKwargs?: RecordValue;
@@ -58,7 +65,19 @@ function usageMetadata(
 export function cloudflareMessage(message: BaseMessage): RecordValue {
   const kind = message.type;
   const role = kind === "human" ? "user" : kind === "ai" ? "assistant" : kind;
-  const result: RecordValue = { role, content: message.content };
+  const blocks = Array.isArray(message.content) ? message.content : undefined;
+  const thinking = blocks
+    ?.filter((block) => block.type === "thinking" || block.type === "reasoning")
+    .map((block) => block.thinking ?? block.reasoning ?? "")
+    .join("");
+  const visible = blocks?.filter(
+    (block) => !["thinking", "reasoning"].includes(block.type),
+  );
+  const content = visible?.every((block) => block.type === "text")
+    ? visible.map((block) => block.text).join("")
+    : (visible ?? message.content);
+  const result: RecordValue = { role, content };
+  if (thinking) result.reasoning_content = thinking;
   if (message.name) result.name = message.name;
   if (kind === "tool")
     result.tool_call_id = (
@@ -132,7 +151,43 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
     super(params);
     this.params = params;
     this.model = params.model;
-    this.transport = new WorkersAITransport(params);
+    const auto = this.model.toLowerCase() === "cloudflare/auto";
+    if (
+      !auto &&
+      (params.aigSessionId || params.aigTurnId || params.aigNoSessionAffinity)
+    )
+      throw new Error("Auto Router session controls require cloudflare/auto");
+    if (
+      auto &&
+      (!params.aiGateway ||
+        !params.aigAllowedModels?.length ||
+        params.aigAllowedModels.some((model) => !model.startsWith("@cf/")))
+    )
+      throw new Error(
+        "Auto Router requires aiGateway and aigAllowedModels containing Workers AI IDs",
+      );
+    if (
+      !params.binding &&
+      (auto || this.model.toLowerCase().startsWith("dynamic/")) &&
+      params.endpointFormat !== "openai_compatible"
+    )
+      throw new Error(
+        "Gateway routes over REST require endpointFormat: openai_compatible",
+      );
+    this.transport = new WorkersAITransport(params, params.endpointFormat);
+  }
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return "ChatCloudflareWorkersAI(" + this.model + ")";
+  }
+  override getLsParams(options: this["ParsedCallOptions"]): LangSmithParams {
+    return {
+      ls_provider: "cloudflare-workers-ai",
+      ls_model_name: this.model,
+      ls_model_type: "chat",
+      ls_temperature: options.temperature ?? this.params.temperature,
+      ls_max_tokens: options.max_tokens ?? this.params.maxTokens,
+      ls_stop: options.stop,
+    };
   }
   _llmType() {
     return "cloudflare_workersai";
@@ -158,7 +213,20 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
   > {
     return this.withConfig({
       ...kwargs,
-      tools: tools.map((tool) => convertToOpenAITool(tool)),
+      tools: tools.map((tool) => {
+        const formatted = convertToOpenAITool(tool);
+        return {
+          ...formatted,
+          function: {
+            ...formatted.function,
+            parameters: {
+              $schema: "http://json-schema.org/draft-07/schema#",
+              additionalProperties: false,
+              ...formatted.function.parameters,
+            },
+          },
+        };
+      }),
     });
   }
 
@@ -191,11 +259,18 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
       throw new Error(
         "Strict schema enforcement cannot be guaranteed for every Workers AI model",
       );
-    const rawSchema = toJsonSchema(schema);
+    const declared = schema as RecordValue;
+    const functionSchema =
+      declared.type === "function" && declared.function?.parameters
+        ? declared.function
+        : declared.parameters
+          ? declared
+          : undefined;
+    const rawSchema = toJsonSchema(functionSchema?.parameters ?? schema);
     const validator = new Validator(
       rawSchema as ConstructorParameters<typeof Validator>[0],
     );
-    const name = config.name ?? "extract";
+    const name = config.name ?? functionSchema?.name ?? "extract";
     const native =
       method !== "functionCalling" || behavior.useJsonObjectForStructuredOutput;
     const settings: Partial<ChatCloudflareWorkersAICallOptions> = {};
@@ -285,10 +360,20 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
   ): RecordValue {
     const behavior = getModelBehavior(this.model);
     const formatted = messages.map(cloudflareMessage);
-    if (options.schemaInstruction)
-      formatted.unshift(
-        cloudflareMessage(new SystemMessage(options.schemaInstruction)),
-      );
+    if (options.schemaInstruction) {
+      if (
+        formatted[0]?.role === "system" &&
+        typeof formatted[0].content === "string"
+      )
+        formatted[0] = {
+          ...formatted[0],
+          content: formatted[0].content + "\n\n" + options.schemaInstruction,
+        };
+      else
+        formatted.unshift(
+          cloudflareMessage(new SystemMessage(options.schemaInstruction)),
+        );
+    }
     if (behavior.embedToolCallsInContent)
       for (const message of formatted)
         if (message.tool_calls?.length) {
@@ -337,15 +422,16 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
     messages: BaseMessage[],
     options: this["ParsedCallOptions"],
   ): Promise<ChatResult> {
-    const raw = (await this.caller.callWithOptions(
+    const transportResult = await this.caller.callWithOptions(
       { signal: options.signal },
       () =>
-        this.transport.run(
+        this.transport.runDetailed(
           this.model,
           this.payload(messages, options, false),
           options.signal,
         ),
-    )) as RecordValue;
+    );
+    const raw = transportResult.data as RecordValue;
     const choice = raw.choices?.[0];
     const response = choice?.message ?? raw;
     if (response.refusal) throw new Error("Workers AI refused the response");
@@ -355,7 +441,7 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
       const fn = call.function ?? call;
       try {
         tools.push({
-          id: call.id,
+          id: call.id ?? crypto.randomUUID(),
           name: fn.name,
           args:
             typeof fn.arguments === "string"
@@ -373,7 +459,81 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
         });
       }
     }
-    const content = response.content ?? response.response ?? "";
+    let content = response.content ?? response.response ?? "";
+    if (content && typeof content === "object" && !Array.isArray(content))
+      content = JSON.stringify(content);
+    if (typeof content === "string" && !tools.length && !invalid.length) {
+      try {
+        const value = JSON.parse(content);
+        const candidates =
+          value?.tool_calls ??
+          value?.result?.tool_calls ??
+          (Array.isArray(value)
+            ? value
+            : value?.name && ("arguments" in value || "parameters" in value)
+              ? [value]
+              : []);
+        for (const call of candidates) {
+          const fn = call.function ?? call;
+          const args = fn.arguments ?? fn.parameters;
+          if (typeof fn.name === "string" && args !== undefined)
+            tools.push({
+              id: call.id ?? crypto.randomUUID(),
+              name: fn.name,
+              args: typeof args === "string" ? JSON.parse(args) : args,
+              type: "tool_call",
+            });
+        }
+      } catch {
+        /* Ordinary JSON/text is not a tool declaration. */
+      }
+    }
+    const behavior = getModelBehavior(this.model);
+    if (!tools.length && behavior.unsupportedParams.includes("tool_choice")) {
+      const choice = options.tool_choice;
+      const names = (options.tools ?? [])
+        .map((tool) => tool.function?.name)
+        .filter(Boolean);
+      const forced =
+        typeof choice === "object"
+          ? choice.function?.name
+          : ["any", "required"].includes(String(choice)) && names.length === 1
+            ? names[0]
+            : names.includes(choice)
+              ? choice
+              : undefined;
+      if (forced && typeof content === "string") {
+        try {
+          let value = JSON.parse(
+            content
+              .trim()
+              .replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g, ""),
+          );
+          if (Array.isArray(value) && value.length === 1) value = value[0];
+          if (value && typeof value === "object" && !Array.isArray(value)) {
+            tools.push({
+              id: crypto.randomUUID(),
+              name: forced,
+              args: value,
+              type: "tool_call",
+            });
+            content = "";
+          }
+        } catch {
+          /* Leave non-object answers unchanged. */
+        }
+      }
+    }
+    const reasoning = response.reasoning_content || response.reasoning;
+    if (reasoning && typeof reasoning === "string")
+      content = [
+        { type: "thinking", thinking: reasoning },
+        ...(typeof content === "string" && content
+          ? [{ type: "text", text: content }]
+          : Array.isArray(content)
+            ? content
+            : []),
+      ];
     const message = new AIMessage({
       content,
       tool_calls: tools,
@@ -388,7 +548,7 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
       },
       usage_metadata: usageMetadata(raw.usage),
       response_metadata: {
-        model: raw.model ?? this.model,
+        ...transportResult.metadata,
         finish_reason: choice?.finish_reason,
       },
     });
@@ -404,23 +564,51 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
     options: this["ParsedCallOptions"],
     runManager?: CallbackManagerForLLMRun,
   ): AsyncGenerator<ChatGenerationChunk> {
-    const raw = await this.caller.callWithOptions(
+    const transportResult = await this.caller.callWithOptions(
       { signal: options.signal },
       () =>
-        this.transport.run(
+        this.transport.runDetailed(
           this.model,
           this.payload(messages, options, true),
           options.signal,
         ),
     );
-    const stream = raw instanceof Response ? raw.body : raw;
+    const stream = transportResult.data;
     if (!stream || typeof (stream as ReadableStream).getReader !== "function")
       throw new Error("Workers AI did not return a readable stream");
+    let metadata: RecordValue = { ...transportResult.metadata };
+    let aggregateUsage: RecordValue | undefined;
+    let deltaUsage: RecordValue | undefined;
     for await (const event of events(
       stream as ReadableStream<Uint8Array>,
       options.signal,
     )) {
       if (event.error) throw new Error("Workers AI stream failed");
+      if (event.model)
+        metadata = { ...metadata, ...responseModelMetadata(this.model, event) };
+      if (event.usage) {
+        if (
+          this.params.endpointFormat === "openai_compatible" ||
+          (!event.choices && event.response === "") ||
+          (Array.isArray(event.choices) && event.choices.length === 0)
+        )
+          aggregateUsage = event.usage;
+        else {
+          deltaUsage ??= {
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            total_tokens: 0,
+          };
+          deltaUsage.prompt_tokens +=
+            event.usage.prompt_tokens ?? event.usage.input_tokens ?? 0;
+          deltaUsage.completion_tokens +=
+            event.usage.completion_tokens ?? event.usage.output_tokens ?? 0;
+          deltaUsage.total_tokens +=
+            event.usage.total_tokens ??
+            (event.usage.prompt_tokens ?? event.usage.input_tokens ?? 0) +
+              (event.usage.completion_tokens ?? event.usage.output_tokens ?? 0);
+        }
+      }
       const choice = event.choices?.[0];
       const delta = choice?.delta ?? event;
       if (delta.refusal) throw new Error("Workers AI refused the response");
@@ -442,19 +630,21 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
             args: tool.function?.arguments,
             type: "tool_call_chunk",
           })),
-          usage_metadata:
-            !this.params.binding || !event.choices
-              ? usageMetadata(event.usage)
-              : undefined,
-          response_metadata: {
-            ...(choice?.finish_reason
-              ? { finish_reason: choice.finish_reason }
-              : {}),
-          },
+          response_metadata: choice?.finish_reason
+            ? { finish_reason: choice.finish_reason }
+            : {},
         }),
       });
       yield chunk;
       if (chunk.text) await runManager?.handleLLMNewToken(chunk.text);
     }
+    yield new ChatGenerationChunk({
+      text: "",
+      message: new AIMessageChunk({
+        content: "",
+        usage_metadata: usageMetadata(aggregateUsage ?? deltaUsage),
+        response_metadata: metadata,
+      }),
+    });
   }
 }

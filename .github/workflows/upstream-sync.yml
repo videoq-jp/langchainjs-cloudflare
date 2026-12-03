@@ -9,6 +9,10 @@ jobs:
   diff:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      outdated: ${{ steps.diff.outputs.outdated }}
+      current: ${{ steps.diff.outputs.current }}
+      latest: ${{ steps.diff.outputs.latest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Report upstream changes
+        id: diff
         run: |
           set -o pipefail
           npm run diff:upstream | tee upstream-report.txt
@@ -29,3 +34,31 @@ jobs:
         with:
           name: upstream-report
           path: upstream-report.txt
+
+  report:
+    needs: diff
+    if: needs.diff.outputs.outdated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-report
+      - name: Create or refresh upstream review issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT: ${{ needs.diff.outputs.current }}
+          LATEST: ${{ needs.diff.outputs.latest }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node --experimental-strip-types scripts/report-upstream.ts

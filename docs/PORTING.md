@@ -14,19 +14,19 @@ workerd verification; REST paths need request/response contract tests. Mock test
 do not prove live service compatibility. Release readiness requires auditing the
 upstream tests against the port, not only passing our own tests.
 
-| Python integration                                | TypeScript module                  | Status                                                                                                                                                      |
-| ------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ChatCloudflareWorkersAI / model behavior registry | chat_models.ts                     | Initial native chat/tool/stream implementation and model registry; structured-output modes and parsing validation implemented; full upstream parity pending |
-| CloudflareWorkersAIEmbeddings                     | embeddings.ts                      | Initial implementation; contract tests passing; workerd/live validation pending                                                                             |
-| CloudflareVectorize                               | vectorstores.ts                    | Core CRUD/search, D1 text storage and REST administration implemented; full parity pending                                                                  |
-| CloudflareWorkersAIReranker                       | rerankers.ts                       | Implemented with binding/REST transport; basic contract tests passing                                                                                       |
-| CloudflareAISearchRetriever                       | retrievers.ts                      | Implemented with binding/REST transport and option mapping; basic contract tests passing                                                                    |
-| CloudflareBrowserRunLoader / Tool                 | loaders.ts                         | Implemented markdown/content/scrape/crawl loader and tools; binding/REST tests and workerd RPC verified                                                     |
-| CloudflareWorkersAIDecisionModel                  | native_models.ts                   | Native API and mixed schema output implemented; agent-history parity audit pending                                                                          |
-| CloudflareWorkersAIExtractionModel                | native_models.ts                   | Native API and mixed schema output implemented; full upstream parity audit pending                                                                          |
-| D1 checkpoint savers (REST and Workers)           | checkpoint.ts                      | Implemented JS serializer schema, write ordering and real LangGraph interrupt/resume; SQLite and workerd D1 verified                                        |
-| CloudflareVectorizeBaseStore                      | store.ts                           | Implemented batch/get/put/delete/search; bounded candidate search and namespace enumeration limitations documented                                          |
-| Binding response/payload conversions              | transport.ts and binding utilities | Initial AI transport only                                                                                                                                   |
+| Python integration                                | TypeScript module                  | Status                                                                                                                                  |
+| ------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ChatCloudflareWorkersAI / model behavior registry | chat_models.ts                     | Native tools/stream/schema, Gateway routes and Auto Router implemented; Python registry differential tests and real agent tests passing |
+| CloudflareWorkersAIEmbeddings                     | embeddings.ts                      | Binding/REST implementation and contract tests passing; local workerd RPC verified; no hosted-service claim                             |
+| CloudflareVectorize                               | vectorstores.ts                    | Core CRUD/search, D1 text storage and REST administration implemented; full parity pending                                              |
+| CloudflareWorkersAIReranker                       | rerankers.ts                       | Implemented with binding/REST transport; basic contract tests passing                                                                   |
+| CloudflareAISearchRetriever                       | retrievers.ts                      | Implemented with binding/REST transport and option mapping; basic contract tests passing                                                |
+| CloudflareBrowserRunLoader / Tool                 | loaders.ts                         | Implemented markdown/content/scrape/crawl loader and tools; binding/REST tests and workerd RPC verified                                 |
+| CloudflareWorkersAIDecisionModel                  | native_models.ts                   | Native API, mixed schemas and output-validation histories implemented; real provider/tool strategy agents passing                       |
+| CloudflareWorkersAIExtractionModel                | native_models.ts                   | Native API and mixed schemas implemented; Python compiler differential tests and companion validation passing                           |
+| D1 checkpoint savers (REST and Workers)           | checkpoint.ts                      | Implemented JS serializer schema, write ordering and real LangGraph interrupt/resume; SQLite and workerd D1 verified                    |
+| CloudflareVectorizeBaseStore                      | store.ts                           | Implemented batch/get/put/delete/search; bounded candidate search and namespace enumeration limitations documented                      |
+| Binding response/payload conversions              | transport.ts and binding utilities | Native JS bindings need no Python FFI conversions; transport/gateway and response normalization covered                                 |
 
 ## Process
 
@@ -49,16 +49,17 @@ where upstream uses JSON-only generation plus application-side validation.
 ## Current evidence and differences
 
 - `tests/structured-output.test.ts`: JSON mode, native schema mode, named tool,
-  validation failures, raw parsing errors, provider error propagation. Zod and
-  Standard Schema transforms still need dedicated contract coverage.
+  validation failures, raw parsing errors, provider error propagation. Zod string transformations and asynchronous Standard
+  Schema validation are exercised in dedicated tests.
 - `tests/vectorstores.test.ts`: SQLite-backed D1 test adapter (real SQL), Vectorize
   test binding, D1 text CRUD, namespace propagation, array metadata queries, V2
   REST NDJSON, invalid IDs and bounded polling. This is not workerd/live evidence.
 - `tests/retrieval.test.ts`: AI Search deep merge and canonical citation metadata,
   namespace REST paths, reranker sorting and document immutability, D1 REST batch.
 - `npm run test:package`: clean installed tarball, ESM/CJS execution and NodeNext
-  declaration resolution for `.mts`/`.cts`. Dependency declaration checking uses
-  `skipLibCheck`; strict checking of dependency declarations remains unverified.
+  declaration resolution for `.mts`/`.cts`, including dependency declarations without
+  `skipLibCheck`. The consumer needs `ESNext.Disposable` in its TypeScript libs
+  because LangChain Core declarations use `Symbol.asyncDispose`.
 - Development tests use Node's SQLite module and require Node >=22.13. Package
   runtime targets Node >=20 and Workers; the workerd integration test is recorded below.
 - Python sync/async pairs map to a single Promise API using camelCase TS names.
@@ -108,15 +109,16 @@ where upstream uses JSON-only generation plus application-side validation.
 - Memory namespace enumeration returns `[]`, matching upstream's limitation. Search
   has at most 20 candidates (Vectorize metadata cap), so it is not an exhaustive
   namespace scan. Failures propagate rather than upstream batch's silent `None`.
-  `index: false` uses an embedded placeholder, matching upstream. IDs use the same
-  slash-joined namespace/key SHA-256 derivation; avoid slashes in namespace labels.
+  `index: false` uses an embedded placeholder, matching upstream. IDs hash a canonical JSON namespace/key tuple and persist namespace labels
+  separately to prevent slash/colon delimiter collisions. This intentionally
+  differs from Python ID derivation and does not read existing Python memory IDs.
 - Native structured output supports JSON Schema/Zod/Standard Schema in place of
   Pydantic, validates locally, preserves missing/null values, and requires explicit
-  companions for mixed extraction/decision schemas. Current native chat adapter
-  rejects all tool histories; upstream accepts output-schema validation histories.
-  That adapter, native media validation, routing metadata, stream error/cancellation
-  edges, Vectorize administration and full upstream test correspondence still need
-  a comprehensive audit before calling the port complete.
+  companions for mixed extraction/decision schemas. The native chat adapter
+  accepts output-schema validation histories and rejects application-tool history.
+  Embedded image validation and gateway routing metadata are covered. Remaining
+  audit focuses on stream error/cancellation edges, REST administrative operations,
+  full upstream test correspondence and release documentation.
 
 ## Workers graph initialization
 
@@ -132,3 +134,45 @@ AsyncLocalStorageProviderSingleton.initializeGlobalInstance(
 ```
 
 `tests/workers/entry.ts` demonstrates this. No LangChain internals are patched.
+
+## Differential and interoperability checks
+
+`tests/fixtures/upstream-contracts.json` is generated by executing selected AST
+nodes from the **pinned Python source**, with their real Pydantic dependency. The
+exporter does not import the full upstream package or access Cloudflare services.
+It captures 14 model-family/route cases and 8 native schema success/error cases.
+`tests/upstream-contracts.test.ts` checks those outputs against the TS implementation
+and checks the fixture's upstream commit. CI regenerates the fixtures and rejects
+changes to the committed result. These contracts cover those definitions, not the
+whole upstream test suite.
+
+Regenerate with:
+
+```sh
+uv run --python 3.12 --with pydantic==2.13.4 scripts/export-upstream-contracts.py
+```
+
+Additional checks:
+
+- `tests/chat-parity.test.ts`: dynamic/Auto Router validation, endpoint formats,
+  session/gateway headers, resolved/unknown model identities, raw binding responses,
+  reasoning replay, inline/forced tool formats and streaming usage aggregation.
+- `tests/native-agents.test.ts`: output-validation history, application-history
+  rejection, per-wrapper threshold/companion and embedded user images.
+- `tests/agents.test.ts`: real LangChain agent tool loop, native provider/tool
+  strategies, Zod validation/transforms, system-message merging and credential
+  omission from JSON serialization and Node inspection. Native provider strategy
+  requires `providerStrategy({ schema, strict: false })`, since native decoding is
+  locally validated rather than provider-strict.
+- `npm run typecheck:contracts`: actual `@cloudflare/workers-types` AI, Vectorize,
+  D1, Browser Run and AI Search bindings assign without consumer casts. Vectorize
+  input vectors require values; result vectors may omit values or use typed arrays.
+
+## Upstream update reporting
+
+The daily workflow fetches upstream and reports changes across all three packages,
+including source, tests and documentation. Relevant changes create or refresh one
+`upstream` review issue in a separate job with scoped issue-writing permission.
+The checked-out gitlink is never automatically advanced: review, fixture regeneration
+and all compatibility checks must precede an update. `check:upstream` rejects a
+missing, mismatched or dirty reference checkout.
