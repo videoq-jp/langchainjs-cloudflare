@@ -38,7 +38,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:upstream": "tsx scripts/check-upstream.ts",
-    "diff:upstream": "tsx scripts/diff-upstream.ts"
+    "diff:upstream": "tsx scripts/diff-upstream.ts",
+    "format": "prettier --write src tests scripts docs README.md package.json tsconfig.json tsup.config.ts .github/workflows",
+    "format:check": "prettier --check src tests scripts docs README.md package.json tsconfig.json tsup.config.ts .github/workflows",
+    "test:package": "npm run build && tsx scripts/test-package.ts"
   },
   "peerDependencies": {
     "@langchain/core": "^1.5.0"
@@ -46,9 +49,10 @@
   "devDependencies": {
     "@langchain/core": "^1.5.1",
     "@types/node": "^26.6.5",
-    "typescript": "^6.0.3",
+    "prettier": "^3.10.2",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
     "vitest": "^5.0.5"
   }
 }

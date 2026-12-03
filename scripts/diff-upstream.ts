@@ -25,7 +25,11 @@ const SUBMODULE = join(ROOT, "upstream", "langchain-cloudflare");
 
 // Only these upstream paths matter for the JS port; ignore upstream
 // test/doc/CI-only churn that has no corresponding TypeScript surface.
-const WATCHED_PATHS = ["libs/langchain-cloudflare/", "libs/langgraph-checkpoint-cloudflare-d1/", "libs/langmem-cloudflare-vectorize/"];
+const WATCHED_PATHS = [
+  "libs/langchain-cloudflare/",
+  "libs/langgraph-checkpoint-cloudflare-d1/",
+  "libs/langmem-cloudflare-vectorize/",
+];
 
 function git(args: string, cwd = SUBMODULE): string {
   return execSync(`git ${args}`, { cwd, encoding: "utf8" }).trim();

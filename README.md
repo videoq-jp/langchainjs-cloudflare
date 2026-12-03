@@ -26,15 +26,17 @@ npm run diff:upstream
 ## Embeddings (initial implementation)
 
 ```ts
-import { CloudflareWorkersAIEmbeddings } from '@videoq-jp/langchainjs-cloudflare';
+import { CloudflareWorkersAIEmbeddings } from "@videoq-jp/langchainjs-cloudflare";
 
 const embeddings = new CloudflareWorkersAIEmbeddings({
   binding: env.AI,
-  model: '@cf/google/embeddinggemma-2',
+  model: "@cf/google/embeddinggemma-2",
   dimensions: 768,
   maxRetries: 0,
 });
-const vector = await embeddings.embedQuery('task: search result | query: How does this work?');
+const vector = await embeddings.embedQuery(
+  "task: search result | query: How does this work?",
+);
 ```
 
 Outside Workers, provide `accountId` and `apiToken` instead of `binding`. Both
@@ -46,3 +48,50 @@ matching upstream; this example explicitly uses the model's query prefix.
 MIT. Upstream notices are preserved in LICENSE and NOTICE. Source correspondence
 is recorded in docs/PORTING.md; the upstream code is a reference, not bundled into
 the npm artifact. Both ESM and CommonJS builds include TypeScript declarations.
+
+## Native chat and structured output
+
+```ts
+import { ChatCloudflareWorkersAI } from "@videoq-jp/langchainjs-cloudflare";
+const model = new ChatCloudflareWorkersAI({
+  binding: env.AI,
+  model: "@cf/google/gemma-4-26b-a4b-it",
+  maxRetries: 0,
+});
+const answer = await model
+  .withStructuredOutput({
+    type: "object",
+    properties: { answer: { type: "string" } },
+    required: ["answer"],
+    additionalProperties: false,
+  })
+  .invoke("Explain vector search briefly.");
+```
+
+`bindTools`, `invoke` and `stream` use native Workers AI requests without an
+OpenAI SDK compatibility layer. Structured output follows upstream model-family
+routing; JSON-only modes include the schema in a system message and validate the
+result locally. This does not imply provider-side strict schema enforcement.
+
+## Vectorize and D1
+
+```ts
+import { CloudflareVectorize } from "@videoq-jp/langchainjs-cloudflare";
+const store = new CloudflareVectorize(embeddings, {
+  binding: env.VECTORIZE,
+  d1: { binding: env.DB },
+  tableName: "documents",
+});
+await store.addTexts(
+  ["Cloudflare Vectorize stores embeddings."],
+  [{ category: "docs" }],
+);
+const matches = await store.similaritySearch("What stores embeddings?", 4, {
+  returnMetadata: "all",
+});
+```
+
+D1 stores full text separately from Vectorize metadata. Without D1 configuration,
+retrieved documents contain IDs/metadata with empty text. Vectorize mutations are
+eventually consistent; use `wait: true` when insertion visibility is required.
+Tests require Node >=22.13 for the SQLite-backed D1 adapter.

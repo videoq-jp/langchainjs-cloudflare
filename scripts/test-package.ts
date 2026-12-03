@@ -1,0 +1,82 @@
+/** Verify the packed artifact from a clean consumer, without source/upstream files. */
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+const root = process.cwd();
+const directory = mkdtempSync(
+  join(tmpdir(), "langchainjs-cloudflare-package-"),
+);
+function run(command: string, args: string[], cwd = directory) {
+  return execFileSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+try {
+  const packed = JSON.parse(
+    run("npm", ["pack", "--json", "--pack-destination", directory], root),
+  )[0];
+  if (
+    packed.files.some(
+      (file: { path: string }) =>
+        file.path.startsWith("upstream/") || file.path.startsWith("src/"),
+    )
+  )
+    throw new Error("Source or upstream leaked into package");
+  writeFileSync(
+    join(directory, "package.json"),
+    JSON.stringify({ private: true, type: "module" }),
+  );
+  run("npm", [
+    "install",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+    join(directory, packed.filename),
+  ]);
+  const smoke = `const { CloudflareWorkersAIEmbeddings, ChatCloudflareWorkersAI, CloudflareVectorize } = lib;
+    if (!CloudflareVectorize || !ChatCloudflareWorkersAI) throw new Error('Missing exports');
+    const result = await new CloudflareWorkersAIEmbeddings({ binding: {run: async () => ({data:[[1,2]]})} }).embedQuery('q');
+    if (result.join(',') !== '1,2') throw new Error('Invalid packed runtime');`;
+  writeFileSync(
+    join(directory, "esm.mjs"),
+    `import * as lib from '@videoq-jp/langchainjs-cloudflare';\n${smoke}`,
+  );
+  writeFileSync(
+    join(directory, "cjs.cjs"),
+    `const lib = require('@videoq-jp/langchainjs-cloudflare');\n(async () => {${smoke}})().catch(error=>{console.error(error);process.exit(1)});`,
+  );
+  run("node", ["esm.mjs"]);
+  run("node", ["cjs.cjs"]);
+  const declaration = `import { CloudflareWorkersAIEmbeddings } from '@videoq-jp/langchainjs-cloudflare';\nconst model = new CloudflareWorkersAIEmbeddings({binding:{run:async()=>({data:[[1]]})}});\nconst result: Promise<number[]> = model.embedQuery('q');\nvoid result;`;
+  for (const extension of ["mts", "cts"])
+    writeFileSync(join(directory, "consumer." + extension), declaration);
+  const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
+  run(process.execPath, [
+    tsc,
+    "--noEmit",
+    "--strict",
+    "--skipLibCheck",
+    "--module",
+    "NodeNext",
+    "--moduleResolution",
+    "NodeNext",
+    "--target",
+    "ES2022",
+    "consumer.mts",
+    "consumer.cts",
+  ]);
+  const license = readFileSync(
+    join(directory, "node_modules/@videoq-jp/langchainjs-cloudflare/LICENSE"),
+    "utf8",
+  );
+  if (!license.includes("LangChain, Inc."))
+    throw new Error("Missing upstream license notice");
+  console.log(
+    "Packed ESM/CJS runtime, NodeNext consumer declarations and license checks passed.",
+  );
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}
