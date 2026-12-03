@@ -109,13 +109,30 @@ function command(name, args) {
   assert.equal(result.status, 0, `${name} failed: ${result.stderr}`);
   return result.stdout;
 }
+export function normalizeRegistryMetadata(data) {
+  if (data.time?.unpublished) {
+    const removed = new Date(data.time.unpublished.time);
+    assert(!Number.isNaN(removed.getTime()), "Invalid npm unpublish timestamp");
+    const earliest = new Date(
+      removed.getTime() + 24 * 60 * 60 * 1000,
+    ).toISOString();
+    throw new Error(
+      `Package was unpublished. npm blocks republishing for 24 hours (earliest ${earliest}). Bootstrap a new version and configure trusted publishing before an OIDC release.`,
+    );
+  }
+  assert(
+    data.versions && data["dist-tags"],
+    "Incomplete registry metadata; do not assume package is unpublished",
+  );
+  return data;
+}
 async function registry() {
   const response = await fetch(
     `https://registry.npmjs.org/@videoq-jp%2flangchainjs-cloudflare?release=${Date.now()}`,
   );
   if (response.status === 404) return { versions: {}, "dist-tags": {} };
   assert(response.ok, `Registry metadata failed: ${response.status}`);
-  return response.json();
+  return normalizeRegistryMetadata(await response.json());
 }
 async function prepare() {
   const env = process.env;

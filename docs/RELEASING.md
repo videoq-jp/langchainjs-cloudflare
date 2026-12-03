@@ -22,10 +22,23 @@ permissions. The publisher downloads the prepared artifact and runs its verifier
 without checking out source or installing dependencies. It rejects npm token
 environment variables. npm must support trusted publishing (11.5.1 or later).
 
-A new npm package may require an initial authenticated registration/publication
-before its trusted publisher can be configured. Do not add an npm token to GitHub
-to bootstrap it. Complete the npm account setup separately, then verify a real
-OIDC publication before declaring the integration complete.
+## Initial package registration
+
+Register a new package with an actual prerelease from a maintainer's authenticated
+machine (for example `0.1.0-alpha.0` on the `alpha` tag), then configure the trusted
+publisher and publish the stable version through GitHub Actions. Use a verified
+CI artifact for the bootstrap; change only its package version in a temporary
+copy. Never put that local credential in GitHub Secrets. This bootstrap release
+is authenticated locally and is not an OIDC release.
+
+Do not bootstrap by staging the intended stable version and then rejecting it.
+When the only version is npm's `0.0.0-stage` placeholder, rejection can unpublish
+the entire package, remove its trusted-publisher configuration and trigger npm's
+24-hour republish restriction. A staged version also reserves its version number
+until rejected. Do not unpublish a bootstrap release to clean up prereleases.
+
+See [npm unpublish policy](https://docs.npmjs.com/policies/unpublish/) and the
+[current initial-publish recovery record](PUBLISH-RECOVERY.md).
 
 ## Prepare, inspect and publish
 

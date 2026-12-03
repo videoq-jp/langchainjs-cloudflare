@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   releaseChannel,
+  normalizeRegistryMetadata,
   validateRequest,
   successfulCheck,
   validatePack,
@@ -132,4 +133,20 @@ test("registry verification checks integrity and preserves other distribution ta
       report,
     ),
   );
+});
+
+test("registry tombstones fail with the unpublish cooldown instead of permitting publication", () => {
+  assert.throws(
+    () =>
+      normalizeRegistryMetadata({
+        time: { unpublished: { time: "2026-12-03T18:01:28.983Z" } },
+      }),
+    /earliest 2026-12-04T18:01:28.983Z/,
+  );
+  assert.throws(
+    () => normalizeRegistryMetadata({}),
+    /Incomplete registry metadata/,
+  );
+  const data = { versions: {}, "dist-tags": {} };
+  assert.equal(normalizeRegistryMetadata(data), data);
 });
