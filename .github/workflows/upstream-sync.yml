@@ -23,6 +23,9 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
       - run: npm ci --ignore-scripts
       - name: Report upstream changes
         id: diff
