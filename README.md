@@ -95,3 +95,18 @@ D1 stores full text separately from Vectorize metadata. Without D1 configuration
 retrieved documents contain IDs/metadata with empty text. Vectorize mutations are
 eventually consistent; use `wait: true` when insertion visibility is required.
 Tests require Node >=22.13 for the SQLite-backed D1 adapter.
+
+## Additional integrations
+
+The package also exports `CloudflareWorkersAIReranker`,
+`CloudflareAISearchRetriever`, `CloudflareBrowserRunLoader`,
+`CloudflareBrowserRunTool`, `CloudflareD1Saver`,
+`CloudflareVectorizeBaseStore`, `CloudflareWorkersAIDecisionModel` (Clef) and
+`CloudflareWorkersAIExtractionModel` (Clairic). See
+[implementation evidence and limitations](docs/PORTING.md) and runnable
+[contract examples](tests) for the current API. The upstream parity audit is still
+in progress; this is not yet a feature-complete release.
+
+Run `npm run test:workers` for local workerd verification. It uses native RPC test
+services and real local D1; it does not call paid hosted models. Workers graph
+initialization is explained in [PORTING.md](docs/PORTING.md#workers-graph-initialization).

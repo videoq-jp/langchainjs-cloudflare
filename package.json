@@ -41,18 +41,30 @@
     "diff:upstream": "tsx scripts/diff-upstream.ts",
     "format": "prettier --write src tests scripts docs README.md package.json tsconfig.json tsup.config.ts .github/workflows",
     "format:check": "prettier --check src tests scripts docs README.md package.json tsconfig.json tsup.config.ts .github/workflows",
-    "test:package": "npm run build && tsx scripts/test-package.ts"
+    "test:package": "npm run build && tsx scripts/test-package.ts",
+    "test:workers": "tsx scripts/test-workers.ts"
   },
   "peerDependencies": {
-    "@langchain/core": "^1.5.0"
+    "@langchain/core": "^1.5.0",
+    "@langchain/langgraph-checkpoint": "^1.2.3"
   },
   "devDependencies": {
     "@langchain/core": "^1.5.1",
+    "@langchain/langgraph": "^1.7.7",
     "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "miniflare": "^4.20260730.0",
     "prettier": "^3.10.2",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "miniflare": {
+      "sharp": "~0.35.5",
+      "undici": "^7.30.1",
+      "ws": "^8.23.0"
+    }
   }
 }

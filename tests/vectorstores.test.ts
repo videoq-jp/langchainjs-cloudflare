@@ -1,78 +1,12 @@
-import { DatabaseSync } from "node:sqlite";
+import { vectors } from "./helpers/vectorize.js";
+import { sqliteBinding } from "./helpers/d1.js";
 import { describe, expect, it, vi } from "vitest";
 import { Document } from "@langchain/core/documents";
-import {
-  CloudflareVectorize,
-  type VectorizeBinding,
-  type VectorizeVector,
-  type D1Binding,
-  type D1Statement,
-  CloudflareD1Client,
-} from "../src/index.js";
+import { CloudflareVectorize, CloudflareD1Client } from "../src/index.js";
 const embeddings = {
   embedDocuments: async (texts: string[]) => texts.map(() => [1, 2]),
   embedQuery: async () => [1, 2],
 };
-function sqliteBinding(): D1Binding {
-  const db = new DatabaseSync(":memory:");
-  class Statement implements D1Statement {
-    values: any[] = [];
-    constructor(readonly sql: string) {}
-    bind(...values: any[]) {
-      this.values = values;
-      return this;
-    }
-    async all<T>() {
-      const statement = db.prepare(this.sql);
-      const rows = statement.all(...this.values) as T[];
-      return { success: true, results: rows };
-    }
-  }
-  return {
-    prepare: (sql) => new Statement(sql),
-    batch: async <T>(statements: D1Statement[]) => {
-      db.exec("BEGIN");
-      try {
-        const result = [];
-        for (const statement of statements)
-          result.push(await statement.all<T>());
-        db.exec("COMMIT");
-        return result;
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  };
-}
-function vectors(): VectorizeBinding {
-  const rows = new Map<string, VectorizeVector>();
-  return {
-    insert: vi.fn(async (records) => {
-      for (const row of records) rows.set(row.id, row);
-      return { mutationId: "m1" };
-    }),
-    upsert: vi.fn(async (records) => {
-      for (const row of records) rows.set(row.id, row);
-      return { mutationId: "m1" };
-    }),
-    query: vi.fn(async (_vector, options) => ({
-      matches: [...rows.values()]
-        .filter(
-          (row) => !options.namespace || row.namespace === options.namespace,
-        )
-        .slice(0, options.topK)
-        .map((row) => ({ ...row, score: 0.9 })),
-    })),
-    getByIds: async (ids) =>
-      ids.flatMap((id) => (rows.has(id) ? [rows.get(id)!] : [])),
-    deleteByIds: async (ids) => {
-      for (const id of ids) rows.delete(id);
-      return { mutationId: "m1" };
-    },
-    describe: async () => ({ dimensions: 2, processedUpToMutation: "m1" }),
-  };
-}
 describe("Vectorize V2 and D1", () => {
   it("roundtrips text, metadata and namespaced vectors through D1 SQL", async () => {
     const binding = vectors();

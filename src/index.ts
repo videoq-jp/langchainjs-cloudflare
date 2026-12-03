@@ -7,3 +7,7 @@ export * from "./d1.js";
 export * from "./vectorstores.js";
 export * from "./rerankers.js";
 export * from "./retrievers.js";
+export * from "./loaders.js";
+export * from "./checkpoint.js";
+export * from "./store.js";
+export * from "./native_models.js";
