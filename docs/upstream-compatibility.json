@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/cloudflare/langchain-cloudflare",
+  "commit": "e52f39b35154d7a4f69506911ba0882be146c7b5",
+  "distributions": {
+    "langchain-cloudflare": "0.4.4",
+    "langgraph-checkpoint-cloudflare-d1": "0.1.6",
+    "langmem-cloudflare-vectorize": "0.1.2"
+  }
+}

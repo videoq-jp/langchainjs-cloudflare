@@ -179,6 +179,9 @@ async function prepare() {
     pack.integrity,
   );
   const report = {
+    upstream: JSON.parse(
+      fs.readFileSync("docs/upstream-compatibility.json", "utf8"),
+    ),
     commit: env.INPUT_COMMIT,
     version: pkg.version,
     channel: env.INPUT_CHANNEL,
