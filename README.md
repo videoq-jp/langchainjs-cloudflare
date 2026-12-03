@@ -1,133 +1,102 @@
-# langchainjs-cloudflare
+# 🦜️🔗 LangChain Cloudflare (TypeScript)
 
-An **unofficial TypeScript port** of
+This repository contains an **unofficial TypeScript port** of
 [cloudflare/langchain-cloudflare](https://github.com/cloudflare/langchain-cloudflare)
-for LangChain.js and LangGraph. Not affiliated with or endorsed by Cloudflare or
-LangChain. This repository follows
-[langchainjs-postgres](https://github.com/videoq-jp/langchainjs-postgres)'s approach:
-a pinned upstream submodule, hand-maintained TypeScript, and upstream diff tracking.
+for LangChain.js and LangGraph. It is not affiliated with or endorsed by Cloudflare
+or LangChain.
+It includes integrations between WorkersAI, AI Search, Vectorize, D1, LangChain, and LangGraph.
 
-The 0.1.0 implementation covers the upstream public integrations. Read the
-[API guide](docs/API.md), [upstream correspondence audit](docs/UPSTREAM-MAP.md) and
-[verification record](docs/PORTING.md) for supported behavior and intentional
-language/runtime differences. npm registry publication is separate; CI provides
-a verified package tarball.
+It contains TypeScript ports of the following Python packages, provided together
+by `@videoq-jp/langchainjs-cloudflare`:
 
-## Development
+- `langchain-cloudflare` ([PyPI](https://pypi.org/project/langchain-cloudflare/))
+- `langgraph-checkpoint-cloudflare-d1` ([PyPI](https://pypi.org/project/langgraph-checkpoint-cloudflare-d1/))
+- `langmem-cloudflare-vectorize` ([PyPI](https://pypi.org/project/langmem-cloudflare-vectorize/))
 
-```sh
-git clone --recurse-submodules https://github.com/videoq-jp/langchainjs-cloudflare.git
-cd langchainjs-cloudflare
-npm ci
-npm run check:upstream
-npm run typecheck
-npm run typecheck:contracts
-npm test
-npm run test:workers
-npm run test:package
-npm run diff:upstream
+## Features
+
+### LangChain
+
+#### Components
+
+- [ChatCloudflareWorkersAI](docs/API.md#connections-and-model-calls)
+- [CloudflareWorkersAIEmbeddings](docs/API.md#connections-and-model-calls)
+- [CloudflareWorkersAIReranker](docs/API.md#connections-and-model-calls) — document reranking on Workers AI
+- [CloudflareVectorize](docs/API.md#vectorize-and-d1)
+- [CloudflareAISearchRetriever](docs/API.md#retrieval-and-browser-run) — Cloudflare [AI Search](https://developers.cloudflare.com/ai-search/) (fka AutoRAG)
+- [CloudflareBrowserRunLoader](docs/API.md#retrieval-and-browser-run) — document loader via [Browser Run](https://developers.cloudflare.com/browser-run/)
+- [CloudflareBrowserRunTool](docs/API.md#retrieval-and-browser-run) — agent tool via [Browser Run](https://developers.cloudflare.com/browser-run/)
+- [CloudflareWorkersAIDecisionModel (Clef) and CloudflareWorkersAIExtractionModel (Clairic)](docs/API.md#native-decision-and-extraction-models)
+
+### LangGraph
+
+- Checkpointing (BaseCheckpointSaver)
+  - CloudflareD1Saver
+  - AsyncCloudflareD1Saver
+- MemoryStore (BaseStore)
+  - CloudflareVectorizeBaseStore
+
+## Installation
+
+The TypeScript implementation is packaged as `@videoq-jp/langchainjs-cloudflare`.
+**npm publication is pending**; use a verified `npm-package` tarball from a
+successful [CI run](https://github.com/videoq-jp/langchainjs-cloudflare/actions/workflows/ci.yml)
+until the [initial publication recovery](docs/PUBLISH-RECOVERY.md) is complete:
+
+```bash
+npm install ./videoq-jp-langchainjs-cloudflare-0.1.0.tgz @langchain/core @langchain/langgraph-checkpoint
 ```
 
-## Embeddings
+The package supports Workers bindings and REST, Node.js >=20, ESM and CommonJS,
+with TypeScript declarations. Strict NodeNext consumers must include
+`ESNext.Disposable` in their TypeScript libs. See the
+[TypeScript guide](docs/TYPESCRIPT.md) for runtime and development requirements.
 
-```ts
-import { CloudflareWorkersAIEmbeddings } from "@videoq-jp/langchainjs-cloudflare";
+## Usage
 
-const embeddings = new CloudflareWorkersAIEmbeddings({
-  binding: env.AI,
-  model: "@cf/google/embeddinggemma-2",
-  dimensions: 768,
-  maxRetries: 0,
-});
-const vector = await embeddings.embedQuery(
-  "task: search result | query: How does this work?",
-);
+See [langchain-cloudflare usage](docs/API.md#connections-and-model-calls),
+[langgraph-checkpoint-cloudflare-d1 usage](docs/API.md#langgraph-persistence)
+and [langmem-cloudflare-vectorize usage](docs/API.md#langgraph-persistence).
+All imports use `@videoq-jp/langchainjs-cloudflare`; methods return Promises.
+`AsyncCloudflareD1Saver` is an alias of the same asynchronous `CloudflareD1Saver`.
+
+The [TypeScript guide](docs/TYPESCRIPT.md) contains chat, structured-output,
+embedding and Vectorize/D1 examples, including transport and consistency caveats.
+See [typed examples](examples) for Workers, retrieval and native model usage.
+[Upstream correspondence](docs/UPSTREAM-MAP.md) and the
+[verification record](docs/PORTING.md) document compatibility and intentional
+language/runtime differences.
+
+## Example notebooks
+
+The upstream **Python** example notebooks use a dedicated, locked environment
+with its checkout of `langchain-cloudflare` installed. The following commands
+apply in the [Python repository](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/README.md), not this TypeScript checkout:
+
+```bash
+make notebook_sync
+make notebook_check
+make notebook_lab
 ```
 
-Outside Workers, provide `accountId` and `apiToken` instead of `binding`. Both
-transports accept `rejectIfBusy` and `aiGateway`. Task prefixes are caller-owned,
-matching upstream; this example explicitly uses the model's query prefix.
+`notebook_lab` loads credentials from the repo-root `.env` before starting
+JupyterLab. Open a notebook under [`docs/`](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/docs/), such as
+[`ai_search.ipynb`](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/docs/ai_search.ipynb) or
+[`browser_run.ipynb`](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/docs/browser_run.ipynb), and run it manually. Stop the
+JupyterLab process with `Ctrl-C`.
+
+For native Workers AI models, see the [decision-model notebook](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/docs/decision_models.ipynb)
+and [Clairic extraction notebook](https://github.com/cloudflare/langchain-cloudflare/blob/e52f39b35154d7a4f69506911ba0882be146c7b5/docs/extraction_models.ipynb), including text,
+vision, and a combined Clairic/Clef example.
+
+For this TypeScript checkout, see [typed examples](examples) and the
+[development and upstream-sync commands](docs/TYPESCRIPT.md#development).
+Local workerd/D1 tests do not call paid hosted models. Release and OIDC details
+are documented in [RELEASING.md](docs/RELEASING.md).
 
 ## License
 
-MIT. Upstream notices are preserved in LICENSE and NOTICE. Source correspondence
-is recorded in docs/PORTING.md; the upstream code is a reference, not bundled into
-the npm artifact. Both ESM and CommonJS builds include TypeScript declarations.
+This project is licensed under the [MIT License](LICENSE).
 
-## Native chat and structured output
-
-```ts
-import { ChatCloudflareWorkersAI } from "@videoq-jp/langchainjs-cloudflare";
-const model = new ChatCloudflareWorkersAI({
-  binding: env.AI,
-  model: "@cf/google/gemma-4-26b-a4b-it",
-  maxRetries: 0,
-});
-const answer = await model
-  .withStructuredOutput({
-    type: "object",
-    properties: { answer: { type: "string" } },
-    required: ["answer"],
-    additionalProperties: false,
-  })
-  .invoke("Explain vector search briefly.");
-```
-
-`bindTools`, `invoke` and `stream` use native Workers AI requests without an
-OpenAI SDK compatibility layer. Structured output follows upstream model-family
-routing; JSON-only modes include the schema in a system message and validate the
-result locally. This does not imply provider-side strict schema enforcement.
-
-## Vectorize and D1
-
-```ts
-import { CloudflareVectorize } from "@videoq-jp/langchainjs-cloudflare";
-const store = new CloudflareVectorize(embeddings, {
-  binding: env.VECTORIZE,
-  d1: { binding: env.DB },
-  tableName: "documents",
-});
-await store.addTexts(
-  ["Cloudflare Vectorize stores embeddings."],
-  [{ category: "docs" }],
-);
-const matches = await store.similaritySearch("What stores embeddings?", 4, {
-  returnMetadata: "all",
-});
-```
-
-D1 stores full text separately from Vectorize metadata. Without D1 configuration,
-retrieved documents contain IDs/metadata with empty text. Vectorize mutations are
-eventually consistent; use `wait: true` when insertion visibility is required.
-Tests require Node >=22.13 for the SQLite-backed D1 adapter.
-
-## Additional integrations
-
-The package also exports `CloudflareWorkersAIReranker`,
-`CloudflareAISearchRetriever`, `CloudflareBrowserRunLoader`,
-`CloudflareBrowserRunTool`, `CloudflareD1Saver`,
-`CloudflareVectorizeBaseStore`, `CloudflareWorkersAIDecisionModel` (Clef) and
-`CloudflareWorkersAIExtractionModel` (Clairic). See
-[implementation evidence and limitations](docs/PORTING.md) and runnable
-[typed examples](examples) for the current API. Source responsibilities and
-upstream test groups are mapped in the [correspondence audit](docs/UPSTREAM-MAP.md).
-
-Run `npm run test:workers` for local workerd verification. It uses native RPC test
-services and real local D1; it does not call paid hosted models. Workers graph
-initialization is explained in [PORTING.md](docs/PORTING.md#workers-graph-initialization).
-
-Cloudflare's actual binding types are checked with `npm run typecheck:contracts`.
-For strict NodeNext consumers, include `ESNext.Disposable` alongside your ES/DOM
-TypeScript libs (required by LangChain Core declarations). Upstream model behavior
-and native schema compilation are checked against fixtures generated from the
-pinned Python code; see [the differential checks](docs/PORTING.md#differential-and-interoperability-checks).
-
-AI Gateway dynamic routes over REST require `endpointFormat: 'openai_compatible'`.
-For `model: 'cloudflare/auto'`, also provide `aiGateway` and `aigAllowedModels`
-containing Workers AI model IDs. Responses record `requested_model` separately
-from the resolved `model_name`; unknown routed identities remain `null`.
-
-## Releases
-
-See [OIDC publishing and release verification](docs/RELEASING.md) for the exact
-GitHub/npm trust settings, dry runs and publication checks.
+Upstream attribution is preserved in [NOTICE](NOTICE). The pinned Python source
+is a reference and is not bundled into the npm artifact.
