@@ -32,3 +32,22 @@ Runtime Updates は毎日09:13 JSTにNode.js・npmの更新PRを準備します�
 - npm initial registration and OIDC trust restoration remain external prerequisites;
   see [publication recovery](../docs/PUBLISH-RECOVERY.md). No npm token is stored
   in GitHub and no fake release is created to bypass the pending registration.
+
+### Workflow event policy
+
+GitHub blocks `pull_request_target` by default in public repositories as of
+2026-12-02. `.github/actions-event-policy.json` allows that event only for
+`.github/workflows/dependency-queue.yml`; other workflows retain the default
+protection. The controller checks out trusted main scripts and validates signed
+same-repository bot PR metadata. It never installs or executes PR-head code.
+Repository policy ID at setup: `21717`.
+
+### Setup verification
+
+The baseline commit `acc93ccf6ef53f05f041bb870e8171edb26cb992` passed the full
+[CI run](https://github.com/videoq-jp/langchainjs-cloudflare/actions/runs/47177613432),
+including 165 automation tests, 128 integration/unit assertions, Workers/D1,
+Python contracts and all five consumer Node lines. Separate manual runs verified
+runtime discovery, dependency security/stalls, upstream reporting, isolated
+Claude environment setup and the App-backed dependency controller.
+Actual npm publication remains pending the prerequisites documented above.

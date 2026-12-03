@@ -8,6 +8,9 @@ Clone with `--recurse-submodules`, install with `npm ci --ignore-scripts`, then 
 
 ```sh
 npm run check:upstream
+npm run lint
+node --test .github/scripts/*.test.cjs
+node .github/scripts/runtime-versions.cjs check
 npm run typecheck
 npm run typecheck:contracts
 npm test
