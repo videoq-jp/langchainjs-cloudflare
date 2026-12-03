@@ -1,0 +1,3 @@
+[submodule "upstream/langchain-cloudflare"]
+	path = upstream/langchain-cloudflare
+	url = https://github.com/cloudflare/langchain-cloudflare.git

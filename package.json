@@ -1,0 +1,54 @@
+{
+  "name": "@videoq-jp/langchainjs-cloudflare",
+  "version": "0.1.0",
+  "description": "Unofficial TypeScript port of cloudflare/langchain-cloudflare for LangChain.js and LangGraph.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/videoq-jp/langchainjs-cloudflare.git"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:upstream": "tsx scripts/check-upstream.ts",
+    "diff:upstream": "tsx scripts/diff-upstream.ts"
+  },
+  "peerDependencies": {
+    "@langchain/core": "^1.5.0"
+  },
+  "devDependencies": {
+    "@langchain/core": "^1.5.1",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.0.5"
+  }
+}
