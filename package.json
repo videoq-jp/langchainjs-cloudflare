@@ -42,12 +42,13 @@
     "test": "vitest run",
     "check:upstream": "tsx scripts/check-upstream.ts",
     "diff:upstream": "tsx scripts/diff-upstream.ts",
-    "format": "prettier --write src tests examples scripts docs README.md CONTRIBUTING.md CHANGELOG.md package.json tsconfig*.json tsup.config.ts .github/workflows",
-    "format:check": "prettier --check src tests examples scripts docs README.md CONTRIBUTING.md CHANGELOG.md package.json tsconfig*.json tsup.config.ts .github/workflows",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test:package": "npm run build && tsx scripts/test-package.ts",
     "test:workers": "tsx scripts/test-workers.ts",
     "typecheck:contracts": "tsc -p tsconfig.contracts.json",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "lint": "eslint ."
   },
   "peerDependencies": {
     "@langchain/core": "^1.5.0",
@@ -66,7 +67,12 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@eslint/js": "^10.0.1",
+    "@typescript-eslint/eslint-plugin": "^8.70.0",
+    "@typescript-eslint/parser": "^8.70.0",
+    "eslint": "^10.12.0",
+    "eslint-config-prettier": "^10.1.8"
   },
   "overrides": {
     "miniflare": {
@@ -87,5 +93,6 @@
     "vectorize",
     "d1",
     "typescript"
-  ]
+  ],
+  "packageManager": "npm@12.2.3"
 }

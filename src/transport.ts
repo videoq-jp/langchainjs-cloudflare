@@ -83,7 +83,6 @@ export function responseModelMetadata(
   if (model.toLowerCase() === "cloudflare/auto") {
     const routed = headers?.get("cf-aig-routed-model");
     if (routed && routed !== model) {
-      resolved = routed;
       metadata.model_name = routed;
       metadata.model = routed;
     }

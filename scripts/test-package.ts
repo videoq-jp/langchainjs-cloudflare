@@ -15,9 +15,13 @@ function run(command: string, args: string[], cwd = directory) {
   });
 }
 try {
-  const packed = JSON.parse(
+  const packResult = JSON.parse(
     run("npm", ["pack", "--json", "--pack-destination", directory], root),
-  )[0];
+  );
+  const packageName = "@videoq-jp/langchainjs-cloudflare";
+  const packed = Array.isArray(packResult)
+    ? packResult[0]
+    : packResult[packageName];
   if (
     packed.files.some(
       (file: { path: string }) =>
@@ -48,8 +52,18 @@ try {
     join(directory, "cjs.cjs"),
     `const lib = require('@videoq-jp/langchainjs-cloudflare');\n(async () => {${smoke}})().catch(error=>{console.error(error);process.exit(1)});`,
   );
-  run("node", ["esm.mjs"]);
-  run("node", ["cjs.cjs"]);
+  for (const file of ["esm.mjs", "cjs.cjs"]) {
+    if (process.env.PACKAGE_NODE_VERSION)
+      run("npm", [
+        "exec",
+        "--yes",
+        `--package=node@${process.env.PACKAGE_NODE_VERSION}`,
+        "--",
+        "node",
+        file,
+      ]);
+    else run(process.execPath, [file]);
+  }
   const declaration = `import { CloudflareWorkersAIEmbeddings } from '@videoq-jp/langchainjs-cloudflare';\nconst model = new CloudflareWorkersAIEmbeddings({binding:{run:async()=>({data:[[1]]})}});\nconst result: Promise<number[]> = model.embedQuery('q');\nvoid result;`;
   for (const extension of ["mts", "cts"])
     writeFileSync(join(directory, "consumer." + extension), declaration);

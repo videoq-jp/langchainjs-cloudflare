@@ -1,11 +1,30 @@
 # npm releases with GitHub OIDC
 
-The package is published from `videoq-jp/langchainjs-cloudflare` through
-`.github/workflows/publish.yml`. No npm access token is used.
+Repository operations follow [the automatic release policy](../.github/releases.md),
+matching `videoq-jp/langchainjs-postgres`. Conventional Commit PR titles determine
+independent npm SemVer updates; Python versions and the source commit remain in
+[upstream-compatibility.json](upstream-compatibility.json).
 
-## Trust configuration
+## Normal release flow
 
-In npm Trusted Publishers, configure this exact tuple:
+1. A normal PR passes CI and enters the protected main Merge Queue.
+2. After main CI succeeds, **Release** maintains a version/changelog PR using
+   Release Please and the repository-scoped GitHub App. It waits until the current
+   npm version is public before proposing another release.
+3. The release PR passes the same CI and queue; Release creates the GitHub release.
+4. **Publish npm** resolves the released tag and verifies all required CI jobs on
+   that exact source commit. A separate read-only build job installs reviewed
+   tools, checks dependency signatures, builds and uploads an immutable tarball.
+5. Only the publishing job receives `id-token: write`. It uses the `npm`
+   environment, publishes without npm access-token Secrets or lifecycle scripts,
+   and verifies public version, `latest` tag and SHA-512 integrity.
+
+Release and publication reconcile hourly and support manual dispatch. A skipped
+candidate means there is no eligible released version, not a successful npm
+publication. Inspect an actual successful publish job and public provenance.
+Do not retry an uncertain publication before checking registry integrity.
+
+## npm trust configuration
 
 | Field             | Value                               |
 | ----------------- | ----------------------------------- |
@@ -16,67 +35,32 @@ In npm Trusted Publishers, configure this exact tuple:
 | Environment       | `npm`                               |
 | Permission        | Direct publish                      |
 
-The GitHub `npm` environment must allow only the `main` branch. Use GitHub-hosted
-runners. Only the publish job receives `id-token: write`; preparation has read
-permissions. The publisher downloads the prepared artifact and runs its verifier,
-without checking out source or installing dependencies. It rejects npm token
-environment variables. npm must support trusted publishing (11.5.1 or later).
+The GitHub `npm` environment permits only main. Use GitHub-hosted runners and the
+reviewed Node/npm versions in `.github/runtime-versions.json`. Do not add an npm
+access token to GitHub. Configuration alone does not prove a successful OIDC
+publication.
 
-## Initial package registration
+## Initial publication and current status
 
-Register a new package with an actual prerelease from a maintainer's authenticated
-machine (for example `0.1.0-alpha.0` on the `alpha` tag), then configure the trusted
-publisher and publish the stable version through GitHub Actions. Use a verified
-CI artifact for the bootstrap; change only its package version in a temporary
-copy. Never put that local credential in GitHub Secrets. This bootstrap release
-is authenticated locally and is not an OIDC release.
+Stable `0.1.0` is not yet published. npm recorded an unpublish at
+`2026-12-03T18:01:28.983Z`; the 24-hour restriction and restoration steps are in
+[PUBLISH-RECOVERY.md](PUBLISH-RECOVERY.md). The removed npm trusted publisher must
+be recreated after initial registration. Repository automation can be configured
+and tested while this external npm setup is pending.
 
-Do not bootstrap by staging the intended stable version and then rejecting it.
-When the only version is npm's `0.0.0-stage` placeholder, rejection can unpublish
-the entire package, remove its trusted-publisher configuration and trigger npm's
-24-hour republish restriction. A staged version also reserves its version number
-until rejected. Do not unpublish a bootstrap release to clean up prereleases.
+Bootstrap with a real `0.1.0-alpha.0` from a verified CI artifact using a
+maintainer's local authentication, then retain that release and configure trust.
+Never reject the only initial stage or unpublish the bootstrap: doing so can
+remove the package and trust configuration and impose a 24-hour restriction.
 
-See [npm unpublish policy](https://docs.npmjs.com/policies/unpublish/) and the
-[current initial-publish recovery record](PUBLISH-RECOVERY.md).
+For the first stable release, use a successful full main CI commit whose manifest
+is still `0.1.0`. Create its `v0.1.0` GitHub release only after bootstrap/trust are
+ready, then dispatch **Publish npm**. The publisher supports the initial stable
+release when alpha exists but `latest` does not. Subsequent releases follow the
+automatic version-PR flow. `RELEASE_AUTOMATION_ENABLED` controls both release and
+publish reconciliation; see the release policy for stopping and recovering.
 
-## Prepare, inspect and publish
-
-1. Set the intended version in `package.json` and `package-lock.json`, update the
-   changelog and upstream compatibility records, and push to `main`.
-2. Wait for a successful **push CI** run on that exact commit.
-3. Dispatch **Publish npm** from `main`, with that full 40-character commit SHA,
-   exact package version and matching channel; leave `dry_run` enabled.
-4. Review the run summary and `npm-release` artifact (`release.json`, tarball,
-   verifier). Check version, source commit, CI URL, contents and SHA-512 integrity.
-5. Dispatch again with the same inputs and `dry_run` disabled. The requested
-   commit must still be the workflow's main commit. If main advanced, prepare the
-   new commit again.
-6. Confirm registry metadata, downloaded tarball integrity, intended distribution
-   tag and npm provenance. Record the workflow URL in the release notes.
-
-Stable `X.Y.Z` publishes to `latest`; `X.Y.Z-alpha.N` and `X.Y.Z-rc.N` publish to
-`alpha` and `rc`. A stable release must advance the existing `latest` version.
-An existing version cannot be overwritten. Other release channels are preserved.
-
-If npm publish returns an uncertain result, inspect the registry and provenance
-before retrying. Do not unpublish or move existing tags to work around a failure.
-A dry run verifies packaging and CI; it does not prove npm OIDC authorization.
-
-## Upstream compatibility
-
-npm versions use independent SemVer: patch for compatible fixes, minor for new
-features, and major for breaking changes after 1.0. Before 1.0, use a minor bump
-for breaking changes and document them explicitly. Keep stable releases free of
-`-js.N` suffixes, which npm treats as prereleases.
-
-Track the Python distribution version and pinned upstream Git commit separately
-from npm release numbers. The initial npm version is `0.1.0`; it is not an
-upstream Python version. A matching number identifies the intended upstream
-baseline, but does not by itself prove identical runtime behavior. Publish the
-compatibility tests and documented differences alongside that baseline.
-
-Cloudflare contains several Python distributions with different release numbers;
-`langchain-cloudflare` is the primary baseline. D1 checkpoint and LangMem
-Vectorize compatibility must also be recorded. See [UPSTREAM-MAP.md](UPSTREAM-MAP.md)
-and [PORTING.md](PORTING.md).
+The CI `npm-package` artifact comes from the Node 26 consumer check; other Node
+lines have separate named artifacts. They are packaging evidence, not npm
+publication. Local workerd/D1, Python contract, binding type and installed ESM/CJS
+checks remain required in CI.

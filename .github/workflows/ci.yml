@@ -1,41 +1,174 @@
 name: CI
+
 on:
+  merge_group:
+    types: [checks_requested]
   push:
+    branches: [main, develop]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
 permissions:
   contents: read
+
 jobs:
+  supply-chain:
+    name: Supply Chain Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Review newly introduced vulnerabilities
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          fail-on-scopes: runtime,development,unknown
+          license-check: false
+          comment-summary-in-pr: never
+          retry-on-snapshot-warnings: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
+      - name: Check lockfile sources, integrity and vulnerability delta
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: node .github/scripts/supply-chain.cjs --base "$BASE_SHA"
+      # Verify registry signatures before any package code executes in this job.
+      - run: npm ci --ignore-scripts
+      - run: npm audit signatures
+
   test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
+      - run: npm ci --ignore-scripts
+
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: node --test scripts/release-checks.mjs
+      - run: npm test
+      - run: npm run build
+
+  integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-node@v4
+          submodules: recursive
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
       - run: python -m pip install pydantic==2.13.4
       - run: python scripts/export-upstream-contracts.py
       - run: git diff --exit-code -- tests/fixtures/upstream-contracts.json
       - run: npm run check:upstream
-      - run: npm run typecheck
       - run: npm run typecheck:contracts
-      - run: node --test scripts/release-checks.mjs
-      - run: npm test
       - run: npm run test:workers
-      - run: npm run test:package
-      - run: npm run format:check
 
-      - run: mkdir -p artifacts
-      - run: npm pack --pack-destination artifacts
-      - uses: actions/upload-artifact@v4
+  package:
+    name: Package (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20.0.0", "20", "22", "24", "26"]
+    env:
+      PACKAGE_NODE_VERSION: ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          name: npm-package
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:package
+      - run: mkdir -p artifacts && npm pack --ignore-scripts --pack-destination artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.node == '26' && 'npm-package' || format('npm-package-node-{0}', matrix.node) }}
           path: artifacts/*.tgz
+
+  workflow-security:
+    name: Automation Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-package-manager
+        with:
+          manager: npm
+      - run: node --test .github/scripts/*.test.cjs
+      - name: Require consistent interpreter and package manager pins
+        run: node .github/scripts/runtime-versions.cjs check
+      - name: Validate the PR title used for automatic versioning
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { requirePullTitle } = require('./.github/scripts/release-policy.cjs');
+            requirePullTitle(context.payload.pull_request.title);
+
+  ci-success:
+    name: CI Success
+    if: ${{ always() }}
+    needs: [test, integration, package, workflow-security, supply-chain]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Require every CI job to succeed
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const { requireCiSuccess } = require('./.github/scripts/dependency-automation.cjs');
+            requireCiSuccess(JSON.parse(process.env.CI_NEEDS));

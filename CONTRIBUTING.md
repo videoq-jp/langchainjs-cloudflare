@@ -16,7 +16,8 @@ npm run test:package
 npm run format:check
 ```
 
-Node >=22.13 is needed for development tests; runtime targets Node >=20 and Workers.
+Use the exact Node/npm development pins in `.node-version`, `.nvmrc` and
+`.github/runtime-versions.json`, matching CI. Runtime targets Node >=20 and Workers.
 Tests make no paid hosted service calls. Examples call real services only when
 explicitly invoked with configured bindings.
 
@@ -35,3 +36,6 @@ The daily upstream check opens/refreshes a review issue but never advances the p
 Build with `npm run build`, then `npm pack --pack-destination artifacts` (create the
 directory first). CI uploads that tarball after verification. npm publication is a
 separate maintainer action; creating a commit or an artifact does not publish npm.
+
+Repository automation follows [.github/OPERATIONS.md](.github/OPERATIONS.md);
+release rules are in [.github/releases.md](.github/releases.md).

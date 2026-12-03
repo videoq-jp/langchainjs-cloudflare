@@ -1,2 +1,9 @@
 # Generated verbatim by the pinned Python reference contract exporter.
 tests/fixtures/upstream-contracts.json
+
+dist
+node_modules
+upstream
+coverage
+artifacts
+CHANGELOG.md

@@ -3,3 +3,8 @@ dist/
 coverage/
 .env
 artifacts/
+
+release-artifact/
+operations-report.json
+runtime-plan.json
+upstream-report.txt
