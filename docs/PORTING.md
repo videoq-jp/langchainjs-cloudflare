@@ -16,7 +16,7 @@ upstream tests against the port, not only passing our own tests.
 
 | Python integration | TypeScript module | Status |
 | --- | --- | --- |
-| ChatCloudflareWorkersAI / model behavior registry | chat_models.ts | Pending |
+| ChatCloudflareWorkersAI / model behavior registry | chat_models.ts | Initial native chat/tool/stream implementation and model registry; structured-output API and full parity pending |
 | CloudflareWorkersAIEmbeddings | embeddings.ts | Initial implementation; contract tests passing; workerd/live validation pending |
 | CloudflareVectorize | vectorstores.ts | Pending |
 | CloudflareWorkersAIReranker | rerankers.ts | Pending |
