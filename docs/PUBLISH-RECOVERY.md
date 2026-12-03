@@ -24,8 +24,9 @@ existing successful OIDC publication; see its repository's release documentation
 
 1. Inspect current main, registry metadata and staged versions. Do not rename the
    package or unpublish anything to work around the restriction.
-2. Wait for successful CI on current main and run a dry run for `0.1.0`.
-3. Download that run's `npm-release` artifact. From a temporary extracted copy,
+2. Wait for successful CI on current main. The publishing workflow deliberately
+   refuses tombstones, so complete bootstrap before its release dry run.
+3. Download that CI run's `npm-package` artifact. From a temporary extracted copy,
    change only `package.json` version to `0.1.0-alpha.0`; retain the exact verified
    code. Authenticate locally with `npm login --auth-type=web` if necessary.
 4. Publish that bootstrap with `--access public --tag alpha --ignore-scripts`.
@@ -34,8 +35,8 @@ existing successful OIDC publication; see its repository's release documentation
    blindly retrying.
 5. Recreate the exact trusted publisher from [RELEASING.md](RELEASING.md), using
    npm's required interactive 2FA. Verify it exists. Keep the bootstrap published.
-6. Dispatch the normal `0.1.0` stable release with `dry_run: false`, the exact main
-   SHA and `latest`. No npm token is added to GitHub.
+6. Run and inspect a normal release dry run for `0.1.0`, then dispatch the stable
+   release with `dry_run: false`, the exact main SHA and `latest`. No npm token is added to GitHub.
 7. Verify the workflow, public version, `latest`/unchanged `alpha` tag, tarball
    SHA-512 and provenance (repository, workflow, source commit, run). Only then
    create the GitHub release and update this status record.
