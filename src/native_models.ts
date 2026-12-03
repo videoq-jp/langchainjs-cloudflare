@@ -528,7 +528,12 @@ export abstract class WorkersAINativeModel extends BaseChatModel<NativeCallOptio
           images.push(url);
         } else throw new Error("Unsupported native message content");
       }
-      if (message.type === "system") instructions.push(texts.join("\n"));
+      const role =
+        message.type === "generic"
+          ? (message as unknown as { role: string }).role
+          : message.type;
+      if (role === "system" || role === "developer")
+        instructions.push(texts.join("\n"));
       else
         sources.push({
           role:

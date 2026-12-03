@@ -64,7 +64,14 @@ function usageMetadata(
 }
 export function cloudflareMessage(message: BaseMessage): RecordValue {
   const kind = message.type;
-  const role = kind === "human" ? "user" : kind === "ai" ? "assistant" : kind;
+  const role =
+    kind === "human"
+      ? "user"
+      : kind === "ai"
+        ? "assistant"
+        : kind === "generic"
+          ? (message as unknown as { role: string }).role
+          : kind;
   const blocks = Array.isArray(message.content) ? message.content : undefined;
   const thinking = blocks
     ?.filter((block) => block.type === "thinking" || block.type === "reasoning")
@@ -91,10 +98,22 @@ export function cloudflareMessage(message: BaseMessage): RecordValue {
         type: "function",
         function: { name: call.name, arguments: JSON.stringify(call.args) },
       }));
+    if (!ai.tool_calls?.length && ai.additional_kwargs.function_call)
+      result.function_call = ai.additional_kwargs.function_call;
     for (const key of ["reasoning", "reasoning_content"])
       if (typeof ai.additional_kwargs[key] === "string")
         result[key] = ai.additional_kwargs[key];
   }
+  for (const [key, value] of Object.entries(message.additional_kwargs))
+    if (
+      !Object.hasOwn(result, key) &&
+      !["function_call", "tool_calls"].includes(key)
+    )
+      Object.defineProperty(result, key, {
+        value,
+        enumerable: true,
+        writable: true,
+      });
   return result;
 }
 async function* events(
@@ -105,8 +124,13 @@ async function* events(
   const decoder = new TextDecoder();
   let buffer = "";
   let data: string[] = [];
-  const parse = (value: string): RecordValue | null =>
-    value === "[DONE]" ? null : JSON.parse(value);
+  const parse = (value: string): RecordValue | null => {
+    if (value === "[DONE]") return null;
+    const event = JSON.parse(value);
+    if (!event || typeof event !== "object" || Array.isArray(event))
+      throw new Error("Invalid Workers AI SSE event");
+    return event;
+  };
   try {
     for (;;) {
       signal?.throwIfAborted();
@@ -114,9 +138,13 @@ async function* events(
       buffer += decoder.decode(value, { stream: !done });
       if (done && buffer && !buffer.endsWith("\n")) buffer += "\n";
       let newline: number;
-      while ((newline = buffer.indexOf("\n")) !== -1) {
-        const line = buffer.slice(0, newline).replace(/\r$/, "");
-        buffer = buffer.slice(newline + 1);
+      while ((newline = buffer.search(/[\r\n]/)) !== -1) {
+        if (!done && buffer[newline] === "\r" && newline === buffer.length - 1)
+          break;
+        const line = buffer.slice(0, newline);
+        const width =
+          buffer[newline] === "\r" && buffer[newline + 1] === "\n" ? 2 : 1;
+        buffer = buffer.slice(newline + width);
         if (line.startsWith("data:"))
           data.push(line.slice(5).replace(/^ /, ""));
         else if (line === "" && data.length) {
@@ -135,7 +163,7 @@ async function* events(
       }
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -148,8 +176,8 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
   private readonly params: ChatCloudflareWorkersAIParams;
   private readonly transport: WorkersAITransport;
   constructor(params: ChatCloudflareWorkersAIParams) {
-    super(params);
-    this.params = params;
+    super({ ...params, maxRetries: params.maxRetries ?? 2 });
+    this.params = { temperature: 0.7, ...params };
     this.model = params.model;
     const auto = this.model.toLowerCase() === "cloudflare/auto";
     if (
@@ -383,6 +411,9 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
             parameters: JSON.parse(call.function.arguments),
           });
         }
+    if (!behavior.embedToolCallsInContent)
+      for (const message of formatted)
+        if (message.function_call) message.content = "";
     const result: RecordValue = {
       ...this.params.modelKwargs,
       ...options.modelKwargs,
@@ -394,6 +425,8 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
     if (maxTokens !== undefined) result.max_tokens = maxTokens;
     if (temperature !== undefined) result.temperature = temperature;
     if (options.stop) result.stop = options.stop;
+    if (stream && this.params.endpointFormat === "openai_compatible")
+      result.stream_options = { include_usage: true, ...result.stream_options };
     if (options.tools) result.tools = options.tools;
     if (options.tool_choice) {
       const choice =
@@ -577,6 +610,7 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
     if (!stream || typeof (stream as ReadableStream).getReader !== "function")
       throw new Error("Workers AI did not return a readable stream");
     let metadata: RecordValue = { ...transportResult.metadata };
+    const streamToolIds = new Map<number, string>();
     let aggregateUsage: RecordValue | undefined;
     let deltaUsage: RecordValue | undefined;
     for await (const event of events(
@@ -623,13 +657,27 @@ export class ChatCloudflareWorkersAI extends BaseChatModel<ChatCloudflareWorkers
               ? { reasoning_content: delta.reasoning_content }
               : {}),
           },
-          tool_call_chunks: delta.tool_calls?.map((tool: RecordValue) => ({
-            id: tool.id,
-            index: tool.index,
-            name: tool.function?.name,
-            args: tool.function?.arguments,
-            type: "tool_call_chunk",
-          })),
+          tool_call_chunks: delta.tool_calls?.map(
+            (tool: RecordValue, position: number) => {
+              const index = tool.index ?? position;
+              const id =
+                tool.id ?? streamToolIds.get(index) ?? crypto.randomUUID();
+              const first = !streamToolIds.has(index);
+              streamToolIds.set(index, id);
+              const argumentsValue =
+                tool.function?.arguments ?? tool.arguments ?? tool.parameters;
+              return {
+                id: first ? id : undefined,
+                index,
+                name: tool.function?.name ?? tool.name,
+                args:
+                  typeof argumentsValue === "object"
+                    ? JSON.stringify(argumentsValue)
+                    : argumentsValue,
+                type: "tool_call_chunk" as const,
+              };
+            },
+          ),
           response_metadata: choice?.finish_reason
             ? { finish_reason: choice.finish_reason }
             : {},

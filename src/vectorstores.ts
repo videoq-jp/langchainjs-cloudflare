@@ -88,6 +88,8 @@ export class CloudflareVectorize extends VectorStore {
     return "cloudflare_vectorize";
   }
   private path(suffix = "") {
+    if (!this.options.indexName)
+      throw new Error("indexName is required for REST index operations");
     return `vectorize/v2/indexes/${encodeURIComponent(this.options.indexName!)}${suffix ? "/" + suffix : ""}`;
   }
   async d1CreateTable(): Promise<void> {
@@ -325,7 +327,7 @@ export class CloudflareVectorize extends VectorStore {
       ? this.options.binding.describe()
       : this.rest!.request(this.path("info"));
   }
-  async waitForMutation(mutationId: string): Promise<void> {
+  async waitForMutation(mutationId?: string): Promise<void> {
     const deadline = Date.now() + (this.options.maxWaitMs ?? 300000);
     while (Date.now() < deadline) {
       const info = await withAbort(
@@ -334,7 +336,12 @@ export class CloudflareVectorize extends VectorStore {
           Math.max(1, Math.min(30000, deadline - Date.now())),
         ),
       );
-      if (info.processedUpToMutation === mutationId) return;
+      if (
+        mutationId
+          ? info.processedUpToMutation === mutationId
+          : info.dimensions !== undefined
+      )
+        return;
       await new Promise((resolve) =>
         setTimeout(
           resolve,
@@ -360,42 +367,74 @@ export class CloudflareVectorize extends VectorStore {
     dimensions: number;
     metric?: "cosine" | "euclidean" | "dot-product";
     description?: string;
+    includeD1?: boolean;
+    wait?: boolean;
   }): Promise<Record<string, any>> {
-    return this.admin().request("vectorize/v2/indexes", {
-      method: "POST",
-      body: JSON.stringify({
-        name: this.options.indexName,
-        config: {
-          dimensions: config.dimensions,
-          metric: config.metric ?? "cosine",
-        },
-        description: config.description,
-      }),
-    });
+    if (!this.options.indexName)
+      throw new Error("indexName is required to create an index");
+    if (!Number.isSafeInteger(config.dimensions) || config.dimensions < 1)
+      throw new Error("dimensions must be positive");
+    const result = await this.admin().request<Record<string, any>>(
+      "vectorize/v2/indexes",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: this.options.indexName,
+          config: {
+            dimensions: config.dimensions,
+            metric: config.metric ?? "cosine",
+          },
+          description: config.description,
+        }),
+      },
+    );
+    if (this.d1 && config.includeD1 !== false) await this.d1CreateTable();
+    if (config.wait) await this.waitForMutation();
+    return result;
   }
   async listIndexes(): Promise<Record<string, any>[]> {
     return this.admin().request("vectorize/v2/indexes");
   }
-  async deleteIndex(): Promise<void> {
+  async deleteIndex(options: { includeD1?: boolean } = {}): Promise<void> {
     await this.admin().request(this.path(), { method: "DELETE" });
+    if (this.d1 && options.includeD1 !== false) await this.d1DropTable();
   }
   async createMetadataIndex(
     propertyName: string,
     indexType: "string" | "number" | "boolean" = "string",
+    options: { wait?: boolean } = {},
   ): Promise<VectorizeMutation> {
-    return this.admin().request(this.path("metadata_index/create"), {
-      method: "POST",
-      body: JSON.stringify({ propertyName, indexType }),
-    });
+    const result = await this.admin().request<VectorizeMutation>(
+      this.path("metadata_index/create"),
+      {
+        method: "POST",
+        body: JSON.stringify({ propertyName, indexType }),
+      },
+    );
+    if (options.wait && result.mutationId)
+      await this.waitForMutation(result.mutationId);
+    return result;
   }
-  async listMetadataIndexes(): Promise<Record<string, any>> {
-    return this.admin().request(this.path("metadata_index/list"));
+  async listMetadataIndexes(): Promise<Record<string, any>[]> {
+    const result = await this.admin().request<{
+      metadataIndexes?: Record<string, any>[];
+    }>(this.path("metadata_index/list"));
+    return result.metadataIndexes ?? [];
   }
-  async deleteMetadataIndex(propertyName: string): Promise<VectorizeMutation> {
-    return this.admin().request(this.path("metadata_index/delete"), {
-      method: "POST",
-      body: JSON.stringify({ propertyName }),
-    });
+  async deleteMetadataIndex(
+    propertyName: string,
+    options: { wait?: boolean } = {},
+  ): Promise<VectorizeMutation> {
+    const result = await this.admin().request<VectorizeMutation>(
+      this.path("metadata_index/delete"),
+      {
+        method: "POST",
+        body: JSON.stringify({ propertyName }),
+      },
+    );
+    if (options.wait && result.mutationId)
+      await this.waitForMutation(result.mutationId);
+    return result;
   }
   static async fromDocuments(
     documents: DocumentInterface[],

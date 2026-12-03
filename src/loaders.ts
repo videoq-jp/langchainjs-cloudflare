@@ -105,7 +105,7 @@ class BrowserRunClient {
       );
     }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new CloudflareAPIError(response.status, undefined);
     }
     return response;
@@ -119,8 +119,14 @@ class BrowserRunClient {
       query?: Record<string, string>;
     },
   ): Promise<any> {
-    const response = await this.request(action, body, options);
-    const data = (await response.json()) as Json;
+    const timeout = AbortSignal.timeout(this.options.requestTimeoutMs ?? 60000);
+    const signal = options?.signal
+      ? AbortSignal.any([options.signal, timeout])
+      : timeout;
+    const response = await this.request(action, body, { ...options, signal });
+    const data = (await withAbort(response.json(), signal)) as Json;
+    if (!data || typeof data !== "object")
+      throw new Error("Invalid Browser Run response");
     if (data.success === false)
       throw new CloudflareAPIError(response.status, data.errors);
     if (!("result" in data)) throw new Error("Invalid Browser Run response");
@@ -341,7 +347,7 @@ export class CloudflareBrowserRunTool extends Tool<string> {
       if (o.jsonResponseFormat) body.response_format = o.jsonResponseFormat;
     }
     if (this.mode === "snapshot")
-      body.formats = o.snapshotFormats ?? ["markdown"];
+      body.formats = o.snapshotFormats ?? ["markdown", "screenshot"];
     if (this.mode === "accessibilityTree") {
       if (o.accessibilityTreeRoot !== undefined)
         body.root = o.accessibilityTreeRoot;
@@ -349,17 +355,21 @@ export class CloudflareBrowserRunTool extends Tool<string> {
         body.interestingOnly = o.accessibilityTreeInterestingOnly;
     }
     if (this.mode === "screenshot" || this.mode === "pdf") {
-      const response = await this.client.request(this.mode, body, {
-        signal: config?.signal,
-      });
+      const timeout = AbortSignal.timeout(o.requestTimeoutMs ?? 60000);
+      const signal = config?.signal
+        ? AbortSignal.any([config.signal, timeout])
+        : timeout;
+      const response = await this.client.request(this.mode, body, { signal });
       const type = response.headers.get("content-type") ?? "";
       if (type.includes("json") || type.includes("html")) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new Error(
           "Browser Run returned an error document instead of binary",
         );
       }
-      return base64(new Uint8Array(await response.arrayBuffer()));
+      return base64(
+        new Uint8Array(await withAbort(response.arrayBuffer(), signal)),
+      );
     }
     const result = await this.client.json(this.mode, body, {
       signal: config?.signal,

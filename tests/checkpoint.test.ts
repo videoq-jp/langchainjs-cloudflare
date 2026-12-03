@@ -116,4 +116,57 @@ describe("D1 LangGraph checkpoints", () => {
       (await graph(new CloudflareD1Saver({ binding })).getState(config)).values,
     ).toMatchObject({ value: 15 });
   });
+  it("roundtrips custom serializer types through the D1 REST batch protocol", async () => {
+    const binding = sqliteBinding();
+    const loads: string[] = [];
+    const serializer = {
+      dumpsTyped: async (value: any): Promise<[string, Uint8Array]> => [
+        value?.v ? "checkpoint" : value?.source ? "metadata" : "write",
+        new TextEncoder().encode(JSON.stringify(value)),
+      ],
+      loadsTyped: async (type: string, data: Uint8Array | string) => {
+        loads.push(type);
+        return JSON.parse(
+          typeof data === "string" ? data : new TextDecoder().decode(data),
+        );
+      },
+    };
+    const saver = new CloudflareD1Saver({
+      accountId: "a",
+      apiToken: "t",
+      databaseId: "db",
+      serializer,
+      fetch: async (_input, init) => {
+        const body = JSON.parse(init!.body as string);
+        const result = await binding.batch(
+          body.batch.map((query: any) =>
+            binding.prepare(query.sql).bind(...(query.params ?? [])),
+          ),
+        );
+        return Response.json({ success: true, result });
+      },
+    });
+    const checkpoint = emptyCheckpoint();
+    const config = await saver.put(
+      { configurable: { thread_id: "rest" } },
+      checkpoint,
+      metadata,
+      {},
+    );
+    await saver.putWrites(config, [["value", 42]], "task");
+    expect((await saver.getTuple(config))?.pendingWrites).toEqual([
+      ["task", "value", 42],
+    ]);
+    expect(loads).toEqual(["checkpoint", "metadata", "write"]);
+    const listed = [];
+    for await (const item of saver.list(
+      { configurable: { thread_id: "rest" } },
+      { limit: 1 },
+    ))
+      listed.push(item);
+    expect(listed).toHaveLength(1);
+    await expect(
+      saver.list({ configurable: { thread_id: "" } }).next(),
+    ).rejects.toThrow("thread_id");
+  });
 });

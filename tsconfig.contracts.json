@@ -4,8 +4,12 @@
     "noEmit": true,
     "rootDir": ".",
     "noUnusedLocals": false,
-    "noUnusedParameters": false
+    "noUnusedParameters": false,
+    "paths": {
+      "@videoq-jp/langchainjs-cloudflare": ["./src/index.ts"]
+    },
+    "types": ["node"]
   },
-  "include": ["src", "tests/worker-types.ts"],
+  "include": ["src", "tests/worker-types.ts", "examples"],
   "exclude": ["node_modules", "dist", "upstream"]
 }

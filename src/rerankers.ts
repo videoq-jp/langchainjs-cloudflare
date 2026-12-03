@@ -64,7 +64,7 @@ export class CloudflareWorkersAIReranker {
         return {
           index: row.id,
           score: row.score,
-          ...(options.returnDocuments
+          ...(options.returnDocuments !== false
             ? {
                 text:
                   typeof original === "string"

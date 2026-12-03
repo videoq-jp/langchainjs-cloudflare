@@ -184,6 +184,12 @@ export class CloudflareD1Saver extends BaseCheckpointSaver {
     options: CheckpointListOptions = {},
   ): AsyncGenerator<CheckpointTuple> {
     await this.setup();
+    if (
+      config.configurable?.thread_id !== undefined &&
+      (typeof config.configurable.thread_id !== "string" ||
+        !config.configurable.thread_id)
+    )
+      throw new Error("Invalid checkpoint list thread_id");
     const clauses: string[] = [];
     const params: D1Value[] = [];
     for (const [key, value] of Object.entries({
@@ -214,8 +220,10 @@ export class CloudflareD1Saver extends BaseCheckpointSaver {
       throw new Error("Invalid checkpoint limit");
     if (options.limit === 0) return;
     const rows = await this.client.query<Row>(
-      `SELECT * FROM ${this.checkpoints}${clauses.length ? " WHERE " + clauses.join(" AND ") : ""} ORDER BY checkpoint_id DESC`,
-      params,
+      `SELECT * FROM ${this.checkpoints}${clauses.length ? " WHERE " + clauses.join(" AND ") : ""} ORDER BY checkpoint_id DESC${options.limit !== undefined && !options.filter ? " LIMIT ?" : ""}`,
+      options.limit !== undefined && !options.filter
+        ? [...params, options.limit]
+        : params,
     );
     let count = 0;
     for (const row of rows) {

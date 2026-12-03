@@ -10,11 +10,65 @@ import {
   type SearchOperation,
 } from "@langchain/langgraph-checkpoint";
 import { Document } from "@langchain/core/documents";
+import { CloudflareWorkersAIEmbeddings } from "./embeddings.js";
+import type { CloudflareConnection } from "./transport.js";
+import type { CloudflareVectorizeOptions } from "./vectorstores.js";
 import { CloudflareVectorize } from "./vectorstores.js";
 /** Vectorize-backed LangGraph memory, following upstream langmem_vectorize_basestore.py. */
 export class CloudflareVectorizeBaseStore extends BaseStore {
   constructor(readonly vectorstore: CloudflareVectorize) {
     super();
+  }
+  static checkIndexExists(
+    indexes: Record<string, any>[],
+    name: string,
+  ): [boolean, Record<string, any> | undefined] {
+    const found = indexes.find((index) => index.name === name);
+    return [found !== undefined, found];
+  }
+  static async withCloudflareEmbeddings(options: {
+    ai: CloudflareConnection;
+    vectorize: CloudflareVectorizeOptions;
+    embeddingModel?: string;
+    dimensions?: number;
+    description?: string;
+  }): Promise<CloudflareVectorizeBaseStore> {
+    const model = options.embeddingModel ?? "@cf/baai/bge-base-en-v1.5";
+    const embedder = new CloudflareWorkersAIEmbeddings({
+      ...options.ai,
+      model,
+      ...(model === "@cf/google/embeddinggemma-2" && options.dimensions
+        ? { dimensions: options.dimensions }
+        : {}),
+    });
+    const vectorstore = new CloudflareVectorize(embedder, options.vectorize);
+    const name = options.vectorize.indexName;
+    if (!name)
+      throw new Error(
+        "withCloudflareEmbeddings requires indexName and REST management credentials",
+      );
+    const [exists] = this.checkIndexExists(
+      await vectorstore.listIndexes(),
+      name,
+    );
+    if (!exists) {
+      const dimensions =
+        options.dimensions ??
+        (
+          {
+            "@cf/baai/bge-small-en-v1.5": 384,
+            "@cf/baai/bge-base-en-v1.5": 768,
+            "@cf/baai/bge-large-en-v1.5": 1024,
+            "@cf/baai/bge-m3": 1024,
+          } as Record<string, number>
+        )[model] ??
+        768;
+      await vectorstore.createIndex({
+        dimensions,
+        description: options.description,
+      });
+    }
+    return new CloudflareVectorizeBaseStore(vectorstore);
   }
   async generateVectorId(namespace: string[], key: string): Promise<string> {
     const digest = await crypto.subtle.digest(

@@ -1,14 +1,17 @@
 # langchainjs-cloudflare
 
-An **unofficial, in-development TypeScript port** of
+An **unofficial TypeScript port** of
 [cloudflare/langchain-cloudflare](https://github.com/cloudflare/langchain-cloudflare)
 for LangChain.js and LangGraph. Not affiliated with or endorsed by Cloudflare or
 LangChain. This repository follows
 [langchainjs-postgres](https://github.com/videoq-jp/langchainjs-postgres)'s approach:
 a pinned upstream submodule, hand-maintained TypeScript, and upstream diff tracking.
 
-The implementation is not feature-complete or release-ready yet. See the full
-[port matrix and completion criteria](docs/PORTING.md).
+The 0.1.0 implementation covers the upstream public integrations. Read the
+[API guide](docs/API.md), [upstream correspondence audit](docs/UPSTREAM-MAP.md) and
+[verification record](docs/PORTING.md) for supported behavior and intentional
+language/runtime differences. npm registry publication is separate; CI provides
+a verified package tarball.
 
 ## Development
 
@@ -18,12 +21,14 @@ cd langchainjs-cloudflare
 npm ci
 npm run check:upstream
 npm run typecheck
+npm run typecheck:contracts
 npm test
-npm run build
+npm run test:workers
+npm run test:package
 npm run diff:upstream
 ```
 
-## Embeddings (initial implementation)
+## Embeddings
 
 ```ts
 import { CloudflareWorkersAIEmbeddings } from "@videoq-jp/langchainjs-cloudflare";
@@ -104,8 +109,8 @@ The package also exports `CloudflareWorkersAIReranker`,
 `CloudflareVectorizeBaseStore`, `CloudflareWorkersAIDecisionModel` (Clef) and
 `CloudflareWorkersAIExtractionModel` (Clairic). See
 [implementation evidence and limitations](docs/PORTING.md) and runnable
-[contract examples](tests) for the current API. The upstream parity audit is still
-in progress; this is not yet a feature-complete release.
+[typed examples](examples) for the current API. Source responsibilities and
+upstream test groups are mapped in the [correspondence audit](docs/UPSTREAM-MAP.md).
 
 Run `npm run test:workers` for local workerd verification. It uses native RPC test
 services and real local D1; it does not call paid hosted models. Workers graph

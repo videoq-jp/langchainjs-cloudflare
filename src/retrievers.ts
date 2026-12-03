@@ -1,3 +1,4 @@
+import { withAbort } from "./async.js";
 import {
   BaseRetriever,
   type BaseRetrieverInput,
@@ -64,10 +65,12 @@ export class CloudflareAISearchRetriever extends BaseRetriever {
       this.rest = new CloudflareRESTClient(options as CloudflareRESTOptions);
     }
   }
-  private body(query: string): AnyRecord {
+  private body(query: string, k = this.options.k ?? 10): AnyRecord {
+    if (!Number.isSafeInteger(k))
+      throw new Error("AI Search k must be an integer");
     const o = this.options;
     const retrieval = defined({
-      max_num_results: Math.max(1, Math.min(o.k ?? 10, 50)),
+      max_num_results: Math.max(1, Math.min(k, 50)),
       retrieval_type: o.retrievalType,
       match_threshold: o.matchThreshold,
       filters: o.filters,
@@ -104,13 +107,22 @@ export class CloudflareAISearchRetriever extends BaseRetriever {
     };
   }
   async _getRelevantDocuments(query: string): Promise<Document[]> {
+    return this.search(query);
+  }
+  async search(
+    query: string,
+    options: { k?: number; signal?: AbortSignal } = {},
+  ): Promise<Document[]> {
     const o = this.options;
     const prefix =
       o.namespace && o.namespace !== "default"
         ? `ai-search/namespaces/${encodeURIComponent(o.namespace)}/instances`
         : "ai-search/instances";
     const response: any = o.binding
-      ? await o.binding.search(this.body(query))
+      ? await withAbort(
+          o.binding.search(this.body(query, options.k)),
+          options.signal,
+        )
       : await this.rest!.request(
           `${prefix}/${encodeURIComponent(o.instanceName!)}/search`,
           { method: "POST", body: JSON.stringify(this.body(query)) },

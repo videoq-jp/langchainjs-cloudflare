@@ -1,7 +1,8 @@
 # Upstream port tracking
 
 Reference: `upstream/langchain-cloudflare` (git submodule). The gitlink pins the
-reviewed source, not a claim that every upstream feature has already been ported.
+reviewed source. Public integration correspondence and runtime differences are
+recorded in [UPSTREAM-MAP.md](UPSTREAM-MAP.md).
 This is a hand-maintained TypeScript port, following the langchainjs-postgres model.
 
 ## Completion criteria
@@ -18,7 +19,7 @@ upstream tests against the port, not only passing our own tests.
 | ------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | ChatCloudflareWorkersAI / model behavior registry | chat_models.ts                     | Native tools/stream/schema, Gateway routes and Auto Router implemented; Python registry differential tests and real agent tests passing |
 | CloudflareWorkersAIEmbeddings                     | embeddings.ts                      | Binding/REST implementation and contract tests passing; local workerd RPC verified; no hosted-service claim                             |
-| CloudflareVectorize                               | vectorstores.ts                    | Core CRUD/search, D1 text storage and REST administration implemented; full parity pending                                              |
+| CloudflareVectorize                               | vectorstores.ts                    | CRUD/search, D1 storage/lifecycle, metadata/admin operations and bounded waits implemented and tested                                   |
 | CloudflareWorkersAIReranker                       | rerankers.ts                       | Implemented with binding/REST transport; basic contract tests passing                                                                   |
 | CloudflareAISearchRetriever                       | retrievers.ts                      | Implemented with binding/REST transport and option mapping; basic contract tests passing                                                |
 | CloudflareBrowserRunLoader / Tool                 | loaders.ts                         | Implemented markdown/content/scrape/crawl loader and tools; binding/REST tests and workerd RPC verified                                 |
@@ -95,7 +96,7 @@ where upstream uses JSON-only generation plus application-side validation.
   or model quality. Miniflare's development dependencies are patched with explicit
   overrides; the full dependency audit was clean when added.
 
-## Further intentional differences and remaining audit
+## Further intentional differences
 
 - Browser Run crawl deadline expiry throws rather than returning partial results;
   repeated pagination cursors throw instead of looping indefinitely.
@@ -116,9 +117,9 @@ where upstream uses JSON-only generation plus application-side validation.
   Pydantic, validates locally, preserves missing/null values, and requires explicit
   companions for mixed extraction/decision schemas. The native chat adapter
   accepts output-schema validation histories and rejects application-tool history.
-  Embedded image validation and gateway routing metadata are covered. Remaining
-  audit focuses on stream error/cancellation edges, REST administrative operations,
-  full upstream test correspondence and release documentation.
+  Embedded image validation, gateway routing, stream boundary errors/cancellation
+  and REST administrative operations have regression coverage. Full source/test
+  responsibility correspondence is recorded in UPSTREAM-MAP.md.
 
 ## Workers graph initialization
 
@@ -176,3 +177,18 @@ including source, tests and documentation. Relevant changes create or refresh on
 The checked-out gitlink is never automatically advanced: review, fixture regeneration
 and all compatibility checks must precede an update. `check:upstream` rejects a
 missing, mismatched or dirty reference checkout.
+
+## Completion verification checklist
+
+- All public integrations have TypeScript implementations, behavior tests, an API
+  guide and typed examples; `tests/public-api.test.ts` checks the export surface.
+- Source/test-group correspondence is reviewed in `UPSTREAM-MAP.md`; applicable
+  differences are explicit rather than hidden compatibility hacks.
+- Unit/contract tests, source/binding/example types, workerd RPC/D1/graph execution,
+  packed ESM/CJS runtime and strict consumer declarations are verification gates.
+- The actual GitHub CI passed at `1ee5f1c`; subsequent runtime/administrative
+  additions must pass those same gates before the implementation is finalized.
+- The actual Upstream Sync workflow run `47164314353` succeeded on `1ee5f1c`:
+  pinned/latest were equal, so the issue-reporting job was correctly skipped.
+- npm publication and hosted inference are not performed by these verification
+  commands. No paid service call is needed to reproduce the local checks.
