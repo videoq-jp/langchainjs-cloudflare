@@ -1,3 +1,4 @@
+import { withAbort } from "./async.js";
 import { VectorStore } from "@langchain/core/vectorstores";
 import { Document, type DocumentInterface } from "@langchain/core/documents";
 import type { EmbeddingsInterface } from "@langchain/core/embeddings";
@@ -324,7 +325,12 @@ export class CloudflareVectorize extends VectorStore {
   async waitForMutation(mutationId: string): Promise<void> {
     const deadline = Date.now() + (this.options.maxWaitMs ?? 300000);
     while (Date.now() < deadline) {
-      const info = await this.getIndexInfo();
+      const info = await withAbort(
+        this.getIndexInfo(),
+        AbortSignal.timeout(
+          Math.max(1, Math.min(30000, deadline - Date.now())),
+        ),
+      );
       if (info.processedUpToMutation === mutationId) return;
       await new Promise((resolve) =>
         setTimeout(

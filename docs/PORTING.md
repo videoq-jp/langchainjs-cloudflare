@@ -71,5 +71,5 @@ where upstream uses JSON-only generation plus application-side validation.
   plain-dictionary JSON parser. `strict: true` is rejected because server-side
   strict enforcement cannot be guaranteed uniformly across models.
 - Vectorize administration is REST-only; native bindings expose data operations.
-  Mutation polling currently fails on provider errors rather than retrying; a
-  hung request still needs a per-request deadline before release readiness.
+  Mutation polling currently fails on provider errors rather than retrying. Each
+  polling request has an abortable deadline bounded by the overall wait budget.

@@ -1,3 +1,4 @@
+import { withAbort } from "./async.js";
 import { toJsonSchema, Validator } from "@langchain/core/utils/json_schema";
 import type { SerializableSchema } from "@langchain/core/utils/standard_schema";
 import type { ZodV3Like, ZodV4Like } from "@langchain/core/utils/types";
@@ -90,7 +91,7 @@ async function* events(
   try {
     for (;;) {
       signal?.throwIfAborted();
-      const { value, done } = await reader.read();
+      const { value, done } = await withAbort(reader.read(), signal);
       buffer += decoder.decode(value, { stream: !done });
       if (done && buffer && !buffer.endsWith("\n")) buffer += "\n";
       let newline: number;
