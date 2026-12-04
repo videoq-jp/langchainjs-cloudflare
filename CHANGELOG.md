@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.0...v0.1.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* ship public npm installation guidance and validate packaged docs ([a6f2ce7](https://github.com/videoq-jp/langchainjs-cloudflare/commit/a6f2ce7290990a722f283f01b9321d22f5049a4c))
+* ship public npm installation guidance and validate packaged docs ([b3fe5f7](https://github.com/videoq-jp/langchainjs-cloudflare/commit/b3fe5f7e8dcb8cbe33fd2cf0d8ca268e4aa5dc0e))
+
 ## 0.1.0
 
 Initial unofficial TypeScript port, referencing Cloudflare's Python integration
