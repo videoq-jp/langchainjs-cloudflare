@@ -213,7 +213,8 @@ export class WorkersAITransport {
     const data =
       "result" in payload
         ? payload.result
-        : "choices" in payload
+        : "choices" in payload ||
+            (c.binding && (Array.isArray(payload) || "data" in payload))
           ? payload
           : undefined;
     if (data === undefined)
