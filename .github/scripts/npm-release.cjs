@@ -83,6 +83,21 @@ async function latestVersion(fetch = globalThis.fetch) {
   return metadata.version;
 }
 
+function requireForwardVersion(latest, version) {
+  compareVersions(version, version);
+  if (latest === null) return;
+  const prerelease =
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-(?:alpha|rc)\.(0|[1-9]\d*)$/.exec(
+      latest,
+    );
+  const baseline = prerelease
+    ? `${prerelease[1]}.${prerelease[2]}.${prerelease[3]}`
+    : latest;
+  const order = compareVersions(baseline, version);
+  if (order > 0 || (order === 0 && !prerelease))
+    throw new Error("Refusing to move npm latest backwards.");
+}
+
 function verifyIntegrity(published, integrity) {
   if (published.dist.integrity !== integrity)
     throw new Error(
@@ -106,8 +121,7 @@ async function publish(version) {
     return;
   }
   const latest = await latestVersion();
-  if (latest !== null && compareVersions(latest, version) >= 0)
-    throw new Error("Refusing to move npm latest backwards.");
+  requireForwardVersion(latest, version);
   execFileSync(
     "npm",
     [
@@ -163,4 +177,5 @@ module.exports = {
   verifyIntegrity,
   packedPackage,
   latestVersion,
+  requireForwardVersion,
 };
