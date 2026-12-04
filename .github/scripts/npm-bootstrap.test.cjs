@@ -32,3 +32,18 @@ test("registry errors cannot be mistaken for an initial release", async () => {
     /503/,
   );
 });
+
+test("latest pointing at bootstrap alpha retains its stable baseline", async () => {
+  assert.equal(
+    await latestVersion(
+      async () =>
+        new Response(
+          JSON.stringify({
+            name: "@videoq-jp/langchainjs-cloudflare",
+            version: "0.1.0-alpha.0",
+          }),
+        ),
+    ),
+    "0.1.0-bootstrap",
+  );
+});
