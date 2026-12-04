@@ -1,6 +1,6 @@
 {
   "name": "@videoq-jp/langchainjs-cloudflare",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Unofficial TypeScript port of cloudflare/langchain-cloudflare for LangChain.js and LangGraph.",
   "type": "module",
   "license": "MIT",

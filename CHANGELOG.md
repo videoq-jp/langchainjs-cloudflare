@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.1...v0.1.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* omit standard tool blocks from native message replay ([04f1000](https://github.com/videoq-jp/langchainjs-cloudflare/commit/04f1000574383bc055ee184ddafeaaae8e9488ac))
+* omit standard tool blocks from native message replay ([d95406d](https://github.com/videoq-jp/langchainjs-cloudflare/commit/d95406d92821ffa9911bf946434d06696873823a))
+
 ## [0.1.1](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
