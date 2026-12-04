@@ -153,7 +153,7 @@ export class CloudflareVectorizeBaseStore extends BaseStore {
     )
       throw new Error("Invalid memory search pagination");
     if (limit === 0) return [];
-    // Vectorize limits queries with all metadata to 20 candidates. Do not claim a full scan.
+    // Retain the memory store's bounded 20-candidate search contract. Do not claim a full scan.
     if (limit + offset > 20)
       throw new Error(
         "Vectorize memory search supports at most 20 candidates including offset",

@@ -279,7 +279,11 @@ export class CloudflareVectorize extends VectorStore {
     const query = {
       topK: Math.min(
         k,
-        options.returnMetadata === "all" || options.returnValues ? 20 : 100,
+        (options.returnMetadata !== undefined &&
+          options.returnMetadata !== "none") ||
+          options.returnValues
+          ? 50
+          : 100,
       ),
       returnMetadata: options.returnMetadata ?? "none",
       returnValues: options.returnValues ?? false,

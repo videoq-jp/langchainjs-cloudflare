@@ -64,9 +64,12 @@ where upstream uses JSON-only generation plus application-side validation.
 - Development tests use Node's SQLite module and require Node >=22.13. Package
   runtime targets Node >=20 and Workers; the workerd integration test is recorded below.
 - Python sync/async pairs map to a single Promise API using camelCase TS names.
-- Vectorize metadata/value queries cap `topK` at 20 while respecting smaller `k`.
-  Upstream currently requests 20 unconditionally for that mode; this is an
-  intentional TS correction. Queries otherwise accept `k` from 1 through 100.
+- Vectorize V2 metadata/value queries cap `topK` at 50 while respecting smaller `k`.
+  This follows the [current service limits](https://developers.cloudflare.com/vectorize/platform/limits/)
+  (checked 2026-12-05 JST), including both indexed and all metadata modes.
+  The pinned Python source requests 20 unconditionally for all-metadata/value mode;
+  the TS integration intentionally follows the V2 service limit instead.
+  Queries without metadata/values accept `k` from 1 through 100.
 - Vectorize without D1 returns empty `pageContent`, matching the upstream split
   between vectors/metadata and D1 full text. No hidden metadata text duplication.
 - JSON output is always validated locally; this is stricter than upstream's
@@ -108,7 +111,7 @@ where upstream uses JSON-only generation plus application-side validation.
   exported under `CloudflareD1Saver` and compatibility aliases. No application
   authorization leases are included; callers own access control.
 - Memory namespace enumeration returns `[]`, matching upstream's limitation. Search
-  has at most 20 candidates (Vectorize metadata cap), so it is not an exhaustive
+  retains its conservative 20-candidate application budget, so it is not an exhaustive
   namespace scan. Failures propagate rather than upstream batch's silent `None`.
   `index: false` uses an embedded placeholder, matching upstream. IDs hash a canonical JSON namespace/key tuple and persist namespace labels
   separately to prevent slash/colon delimiter collisions. This intentionally
