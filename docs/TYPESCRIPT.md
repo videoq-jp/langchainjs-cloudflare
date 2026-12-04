@@ -10,8 +10,12 @@ a pinned upstream submodule, hand-maintained TypeScript, and upstream diff track
 The 0.1.0 implementation covers the upstream public integrations. Read the
 [API guide](../docs/API.md), [upstream correspondence audit](../docs/UPSTREAM-MAP.md) and
 [verification record](../docs/PORTING.md) for supported behavior and intentional
-language/runtime differences. npm registry publication is separate; CI provides
-a verified package tarball.
+language/runtime differences. The package is published on npm with GitHub OIDC;
+CI also provides a verified tarball. Install with:
+
+```sh
+npm install @videoq-jp/langchainjs-cloudflare @langchain/core @langchain/langgraph-checkpoint
+```
 
 ## Development
 

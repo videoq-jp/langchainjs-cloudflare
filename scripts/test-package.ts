@@ -29,6 +29,37 @@ try {
     )
   )
     throw new Error("Source or upstream leaked into package");
+  const packedReadme = run("tar", [
+    "-xOf",
+    join(directory, packed.filename),
+    "package/README.md",
+  ]);
+  const installation = packedReadme
+    .split("## Installation")[1]
+    ?.split("\n## ")[0];
+  if (
+    !installation?.includes(
+      "npm install @videoq-jp/langchainjs-cloudflare @langchain/core @langchain/langgraph-checkpoint",
+    ) ||
+    /npm install \.\/|publication is pending|not yet published/i.test(
+      installation,
+    )
+  )
+    throw new Error(
+      "Packed README must describe installation from the public npm registry",
+    );
+  for (const guide of [
+    "API.md",
+    "TYPESCRIPT.md",
+    "RELEASING.md",
+    "PUBLISH-RECOVERY.md",
+  ])
+    if (
+      !packed.files.some(
+        (file: { path: string }) => file.path === `docs/${guide}`,
+      )
+    )
+      throw new Error(`Packed README documentation missing: ${guide}`);
   writeFileSync(
     join(directory, "package.json"),
     JSON.stringify({ private: true, type: "module" }),

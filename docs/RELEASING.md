@@ -63,3 +63,14 @@ The CI `npm-package` artifact comes from the Node 26 consumer check; other Node
 lines have separate named artifacts. They are packaging evidence, not npm
 publication. Local workerd/D1, Python contract, binding type and installed ESM/CJS
 checks remain required in CI.
+
+## Documentation release checks
+
+`npm run test:package` checks the README inside the tarball for the public npm
+install command, rejects pending-publication/local-tgz installation guidance and
+requires its linked core guides to be included. A main-only documentation change
+does not update an already published tarball or npm README. Ship consumer-facing
+documentation corrections in a patch release (`fix:`) when they must reach npm.
+After publishing, inspect both registry `readme` and the new tarball README, and
+run the documented install command in an empty directory before closing the issue.
+Keep historical incident records clearly separated from current install guidance.

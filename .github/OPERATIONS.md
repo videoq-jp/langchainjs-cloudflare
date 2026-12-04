@@ -31,7 +31,7 @@ Runtime Updates は毎日09:13 JSTにNode.js・npmの更新PRを準備します�
   checks. Python package versions are recorded independently of npm SemVer.
 - npm initial registration and OIDC trust restoration are complete;
   see [publication recovery](../docs/PUBLISH-RECOVERY.md). No npm token is stored
-  in GitHub and no fake release is created to bypass the pending registration.
+  in GitHub. The original registration incident is retained as historical evidence.
 
 ### Workflow event policy
 
