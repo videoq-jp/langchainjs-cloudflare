@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.2...v0.1.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* decode raw native embedding responses ([f70252c](https://github.com/videoq-jp/langchainjs-cloudflare/commit/f70252c33127c01a8473e3f3ae2fbca861752a4e))
+* decode raw native embedding responses ([7efab5e](https://github.com/videoq-jp/langchainjs-cloudflare/commit/7efab5eab383dd0e2ab03c8d893f64a94cd369eb))
+
 ## [0.1.2](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.1...v0.1.2) (2026-12-04)
 
 
