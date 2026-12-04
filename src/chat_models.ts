@@ -78,7 +78,9 @@ export function cloudflareMessage(message: BaseMessage): RecordValue {
     .map((block) => block.thinking ?? block.reasoning ?? "")
     .join("");
   const visible = blocks?.filter(
-    (block) => !["thinking", "reasoning"].includes(block.type),
+    (block) =>
+      !["thinking", "reasoning"].includes(block.type) &&
+      !(kind === "ai" && block.type === "tool_call"),
   );
   const content = visible?.every((block) => block.type === "text")
     ? visible.map((block) => block.text).join("")

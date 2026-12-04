@@ -181,6 +181,62 @@ describe("upstream chat parity regressions", () => {
       ),
     ).toMatchObject({ content: "text", reasoning_content: "thought" });
   });
+  it.each([
+    ["message", AIMessage],
+    ["chunk", AIMessageChunk],
+  ] as const)(
+    "replays standard tool content blocks as native tool_calls (%s)",
+    async (_kind, Message) => {
+      const original = new Message({
+        tool_calls: [
+          { type: "tool_call", id: "call-1", name: "lookup", args: { q: "x" } },
+        ],
+        contentBlocks: [
+          { type: "text", text: "Looking up" },
+          { type: "tool_call", id: "call-1", name: "lookup", args: { q: "x" } },
+        ],
+        response_metadata: { output_version: "v1" },
+      });
+      const converted = cloudflareMessage(original);
+      expect(converted).toMatchObject({
+        role: "assistant",
+        content: "Looking up",
+        tool_calls: [
+          {
+            id: "call-1",
+            type: "function",
+            function: { name: "lookup", arguments: '{"q":"x"}' },
+          },
+        ],
+      });
+      expect(original.content).toHaveLength(2);
+      const run = vi.fn(
+        async (_model: string, _input: Record<string, unknown>) => ({
+          response: "done",
+        }),
+      );
+      await new ChatCloudflareWorkersAI({
+        model: "@cf/google/gemma",
+        binding: { run },
+      }).invoke([original]);
+      expect(run.mock.calls[0]?.[1].messages).toEqual([converted]);
+      expect(
+        cloudflareMessage(
+          new Message({
+            contentBlocks: [
+              {
+                type: "tool_call",
+                id: "call-1",
+                name: "lookup",
+                args: { q: "x" },
+              },
+            ],
+            response_metadata: { output_version: "v1" },
+          }),
+        ).content,
+      ).toBe("");
+    },
+  );
   it("extracts inline tool declarations and emulates forced tools only when unambiguous", async () => {
     const inline = new ChatCloudflareWorkersAI({
       model: "model",
