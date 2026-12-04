@@ -42,11 +42,10 @@ publication.
 
 ## Initial publication and current status
 
-Stable `0.1.0` is not yet published. npm recorded an unpublish at
-`2026-12-03T18:01:28.983Z`; the 24-hour restriction and restoration steps are in
-[PUBLISH-RECOVERY.md](PUBLISH-RECOVERY.md). The removed npm trusted publisher must
-be recreated after initial registration. Repository automation can be configured
-and tested while this external npm setup is pending.
+Stable `0.1.0` was published successfully with OIDC on 2026-12-05 JST.
+The [publication record](PUBLISH-RECOVERY.md) links the successful run, source
+commit and verified npm artifact. Initial registration and trust restoration are
+complete. The following bootstrap guidance is retained for future setup recovery.
 
 Bootstrap with a real `0.1.0-alpha.0` from a verified CI artifact using a
 maintainer's local authentication, then retain that release and configure trust.

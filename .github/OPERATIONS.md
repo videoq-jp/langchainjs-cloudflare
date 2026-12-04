@@ -29,7 +29,7 @@ Runtime Updates は毎日09:13 JSTにNode.js・npmの更新PRを準備します�
   disabled and verifies registry signatures before execution.
 - Upstream diff reporting retains the Cloudflare submodule and correspondence
   checks. Python package versions are recorded independently of npm SemVer.
-- npm initial registration and OIDC trust restoration remain external prerequisites;
+- npm initial registration and OIDC trust restoration are complete;
   see [publication recovery](../docs/PUBLISH-RECOVERY.md). No npm token is stored
   in GitHub and no fake release is created to bypass the pending registration.
 
@@ -50,4 +50,5 @@ including 165 automation tests, 128 integration/unit assertions, Workers/D1,
 Python contracts and all five consumer Node lines. Separate manual runs verified
 runtime discovery, dependency security/stalls, upstream reporting, isolated
 Claude environment setup and the App-backed dependency controller.
-Actual npm publication remains pending the prerequisites documented above.
+Initial npm registration and OIDC publication are complete; see
+[the verified publication record](../docs/PUBLISH-RECOVERY.md).

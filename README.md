@@ -38,14 +38,14 @@ by `@videoq-jp/langchainjs-cloudflare`:
 
 ## Installation
 
-The TypeScript implementation is packaged as `@videoq-jp/langchainjs-cloudflare`.
-**npm publication is pending**; use a verified `npm-package` tarball from a
-successful [CI run](https://github.com/videoq-jp/langchainjs-cloudflare/actions/workflows/ci.yml)
-until the [initial publication recovery](docs/PUBLISH-RECOVERY.md) is complete:
+You can install `@videoq-jp/langchainjs-cloudflare` from npm:
 
 ```bash
-npm install ./videoq-jp-langchainjs-cloudflare-0.1.0.tgz @langchain/core @langchain/langgraph-checkpoint
+npm install @videoq-jp/langchainjs-cloudflare @langchain/core @langchain/langgraph-checkpoint
 ```
+
+Version `0.1.0` is published with GitHub OIDC and npm provenance. See the
+[release verification record](docs/PUBLISH-RECOVERY.md).
 
 The package supports Workers bindings and REST, Node.js >=20, ESM and CommonJS,
 with TypeScript declarations. Strict NodeNext consumers must include
