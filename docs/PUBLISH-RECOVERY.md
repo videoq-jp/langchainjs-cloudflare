@@ -1,8 +1,22 @@
 # Initial npm publication recovery
 
-Status on 2026-12-04 JST: the stable `0.1.0` package has **not** been published.
-No successful Cloudflare OIDC publication is claimed. Postgres `0.3.2` has an
-existing successful OIDC publication; see its repository's release documentation.
+## Completed publication
+
+Stable [`0.1.0`](https://www.npmjs.com/package/@videoq-jp/langchainjs-cloudflare/v/0.1.0)
+was published through GitHub OIDC on 2026-12-05 JST.
+
+- Successful workflow: [47405540794](https://github.com/videoq-jp/langchainjs-cloudflare/actions/runs/47405540794).
+- Source commit: `bb8ffd9ecb6339991e8ded12db372f13dfd7729a`, after full main CI.
+- Public tarball equals the CI release artifact byte-for-byte; SHA-512:
+  `sha512-Z+D36MiMykpCzMfR+/amMK0cGiBG/dLnRUqTLUGIhExYYz2VOBjgnEwsdRbkHPdjMyKNOaJjbaIiwoy3WdWbzQ==`.
+- Public provenance identifies this repository, `.github/workflows/publish.yml`,
+  `refs/heads/main`, the source commit above and the successful workflow run.
+- `latest` is `0.1.0`; `alpha` remains `0.1.0-alpha.0`. The locally authenticated
+  bootstrap alpha remains published. The trusted publisher is configured for
+  this repository's `publish.yml` and `npm` environment. No npm token was added
+  to GitHub Secrets.
+
+The historical incident and recovery procedure below are retained for maintainers.
 
 ## Observed state
 
