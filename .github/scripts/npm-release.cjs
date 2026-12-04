@@ -80,13 +80,22 @@ async function latestVersion(fetch = globalThis.fetch) {
     throw new Error(`Cannot determine npm latest: ${response.status}`);
   const metadata = await response.json();
   if (metadata.name !== PACKAGE) throw new Error("Unexpected latest package.");
+  return metadata.version;
+}
+
+function requireForwardVersion(latest, version) {
+  compareVersions(version, version);
+  if (latest === null) return;
   const prerelease =
     /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-(?:alpha|rc)\.(0|[1-9]\d*)$/.exec(
-      metadata.version,
+      latest,
     );
-  return prerelease
-    ? `${prerelease[1]}.${prerelease[2]}.${prerelease[3]}` + "-bootstrap"
-    : metadata.version;
+  const baseline = prerelease
+    ? `${prerelease[1]}.${prerelease[2]}.${prerelease[3]}`
+    : latest;
+  const order = compareVersions(baseline, version);
+  if (order > 0 || (order === 0 && !prerelease))
+    throw new Error("Refusing to move npm latest backwards.");
 }
 
 function verifyIntegrity(published, integrity) {
@@ -112,15 +121,7 @@ async function publish(version) {
     return;
   }
   const latest = await latestVersion();
-  const baseline = latest?.endsWith("-bootstrap")
-    ? latest.slice(0, -10)
-    : latest;
-  if (
-    baseline !== null &&
-    (compareVersions(baseline, version) > 0 ||
-      (baseline === latest && compareVersions(baseline, version) === 0))
-  )
-    throw new Error("Refusing to move npm latest backwards.");
+  requireForwardVersion(latest, version);
   execFileSync(
     "npm",
     [
@@ -176,4 +177,5 @@ module.exports = {
   verifyIntegrity,
   packedPackage,
   latestVersion,
+  requireForwardVersion,
 };

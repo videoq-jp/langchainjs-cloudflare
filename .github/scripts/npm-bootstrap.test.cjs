@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { latestVersion } = require("./npm-release.cjs");
+const { latestVersion, requireForwardVersion } = require("./npm-release.cjs");
 test("initial stable OIDC release may follow a real alpha without a latest tag", async () => {
   const responses = [
     new Response(null, { status: 404 }),
@@ -44,6 +44,19 @@ test("latest pointing at bootstrap alpha retains its stable baseline", async () 
           }),
         ),
     ),
-    "0.1.0-bootstrap",
+    "0.1.0-alpha.0",
   );
+});
+
+test("stable promotion allows same-base alpha/rc but rejects downgrades and malformed versions", () => {
+  for (const previous of [null, "0.1.0-alpha.0", "0.1.0-rc.1", "0.0.9"])
+    requireForwardVersion(previous, "0.1.0");
+  for (const previous of [
+    "0.1.0",
+    "0.1.1",
+    "0.1.1-alpha.0",
+    "garbage",
+    "0.1.0-alpha.01",
+  ])
+    assert.throws(() => requireForwardVersion(previous, "0.1.0"));
 });
