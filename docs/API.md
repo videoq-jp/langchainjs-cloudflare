@@ -50,7 +50,7 @@ or D1 REST credentials/databaseId. `tableName` selects full-text storage.
   `includeD1`, `wait`. Insert is the default; explicitly choose upsert for updates.
 - `similaritySearch`, `similaritySearchWithScore`, `similaritySearchVectorWithScore`:
   filter argument is `{ filter, namespace, returnMetadata, returnValues }`.
-  Metadata/value queries cap candidates at 20; other queries cap at 100. Full text
+  Metadata/value queries cap candidates at 50; other queries cap at 100. Full text
   is read from D1; without D1 the returned `pageContent` is empty.
 - `getByIds`, `delete({ ids, includeD1, wait })`, `getIndexInfo`, `waitForMutation`.
   Vectorize mutations are eventually consistent. Waiting is bounded by

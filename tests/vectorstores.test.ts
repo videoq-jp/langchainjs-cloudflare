@@ -2,7 +2,11 @@ import { vectors } from "./helpers/vectorize.js";
 import { sqliteBinding } from "./helpers/d1.js";
 import { describe, expect, it, vi } from "vitest";
 import { Document } from "@langchain/core/documents";
-import { CloudflareVectorize, CloudflareD1Client } from "../src/index.js";
+import {
+  CloudflareVectorize,
+  CloudflareD1Client,
+  type VectorizeSearchOptions,
+} from "../src/index.js";
 const embeddings = {
   embedDocuments: async (texts: string[]) => texts.map(() => [1, 2]),
   embedQuery: async () => [1, 2],
@@ -74,6 +78,52 @@ describe("Vectorize V2 and D1", () => {
       tag: "yes",
     });
   });
+  it.each(["binding", "rest"] as const)(
+    "preserves V2 candidate budgets through %s",
+    async (mode) => {
+      const binding = vectors();
+      const request = vi.fn(async (_url: string, _init?: RequestInit) =>
+        Response.json({ success: true, result: { matches: [] } }),
+      );
+      const store = new CloudflareVectorize(
+        embeddings,
+        mode === "binding"
+          ? { binding }
+          : {
+              accountId: "acct",
+              apiToken: "token",
+              indexName: "index",
+              fetch: request,
+            },
+      );
+      const cases: [VectorizeSearchOptions, number][] = [
+        [{ returnMetadata: "all" }, 50],
+        [{ returnMetadata: "indexed" }, 50],
+        [{ returnValues: true }, 50],
+        [{ returnMetadata: "none", returnValues: true }, 50],
+        [{ returnMetadata: "none" }, 100],
+        [{}, 100],
+      ];
+      for (const [options, maximum] of cases) {
+        for (const k of [1, 20, 50, 51, 100]) {
+          await store.similaritySearchVectorWithScore([1, 2], k, options);
+          const actual =
+            mode === "binding"
+              ? vi.mocked(binding.query).mock.lastCall?.[1]
+              : JSON.parse(request.mock.lastCall?.[1]?.body as string);
+          expect(actual).toMatchObject({
+            topK: Math.min(k, maximum),
+            returnMetadata: options.returnMetadata ?? "none",
+            returnValues: options.returnValues ?? false,
+          });
+        }
+      }
+      for (const k of [0, 101, 1.5, NaN])
+        await expect(
+          store.similaritySearchVectorWithScore([1, 2], k),
+        ).rejects.toThrow("k must be an integer");
+    },
+  );
   it("rejects dangerous identifiers, mismatched IDs and duplicate IDs", async () => {
     expect(
       () =>
