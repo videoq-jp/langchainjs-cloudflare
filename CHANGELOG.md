@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.3...v0.1.4) (2026-12-07)
+
+
+### Build and Packaging
+
+* **deps:** bump the github-actions group with 2 updates ([333b27e](https://github.com/videoq-jp/langchainjs-cloudflare/commit/333b27e51ec6e9a32cbd392c2435894a72607c1f))
+* **deps:** bump the github-actions group with 2 updates ([e586d89](https://github.com/videoq-jp/langchainjs-cloudflare/commit/e586d89818e4d09be5ede009a93df91c33106f74))
+
 ## [0.1.3](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.2...v0.1.3) (2026-12-04)
 
 
