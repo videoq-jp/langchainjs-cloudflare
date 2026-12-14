@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.5](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.4...v0.1.5) (2026-12-14)
+
+
+### Build and Packaging
+
+* **deps-dev:** bump @cloudflare/workers-types ([d85da22](https://github.com/videoq-jp/langchainjs-cloudflare/commit/d85da222ce109613b0d8299c9c68d5a012237e84))
+* **deps-dev:** bump @cloudflare/workers-types from 5.20261201.1 to 5.20261203.1 in the npm-minor group ([dc2a19b](https://github.com/videoq-jp/langchainjs-cloudflare/commit/dc2a19b522fee1de29cd9228a561f53ebb3cbf42))
+* **deps-dev:** bump the npm-patch group with 2 updates ([b65b3fc](https://github.com/videoq-jp/langchainjs-cloudflare/commit/b65b3fcd5517de9af3825d1929dcde29557a41a6))
+* **deps-dev:** bump the npm-patch group with 2 updates ([b4cbd1c](https://github.com/videoq-jp/langchainjs-cloudflare/commit/b4cbd1c9a2d144be2580ea8f76f9555fdf1764c1))
+* **deps:** bump the github-actions group with 4 updates ([7b05bf1](https://github.com/videoq-jp/langchainjs-cloudflare/commit/7b05bf17db1aaefb735d3ea557648e452e2c51f6))
+* **deps:** bump the github-actions group with 4 updates ([3d31d60](https://github.com/videoq-jp/langchainjs-cloudflare/commit/3d31d60781ac1a1ee04e2582fa3aafe7cd337a84))
+
 ## [0.1.4](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.3...v0.1.4) (2026-12-07)
 
 
