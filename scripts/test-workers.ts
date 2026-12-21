@@ -16,23 +16,46 @@ const result = await build({
 const mf = new Miniflare({
   workers: [
     {
-      name: "main",
-      modules: true,
-      script: result.outputFiles[0].text,
-      compatibilityDate: "2026-07-01",
-      compatibilityFlags: ["nodejs_compat"],
-      d1Databases: { DB: "test-db" },
-      serviceBindings: {
-        AI: { name: "services", entrypoint: "AIService" },
-        VECTORIZE: { name: "services", entrypoint: "VectorService" },
-        BROWSER: { name: "services", entrypoint: "BrowserService" },
+      config: {
+        name: "main",
+        compatibilityDate: "2026-07-01",
+        compatibilityFlags: ["nodejs_compat"],
+        manifest: {
+          mainModule: "index.js",
+          modules: {
+            "index.js": { type: "esm", contents: result.outputFiles[0].text },
+          },
+        },
+        env: {
+          DB: { type: "d1", name: "test-db" },
+          AI: { type: "worker", worker: "services", exportName: "AIService" },
+          VECTORIZE: {
+            type: "worker",
+            worker: "services",
+            exportName: "VectorService",
+          },
+          BROWSER: {
+            type: "worker",
+            worker: "services",
+            exportName: "BrowserService",
+          },
+        },
       },
     },
     {
-      name: "services",
-      modules: true,
-      script: readFileSync("tests/workers/services.js", "utf8"),
-      compatibilityDate: "2026-07-01",
+      config: {
+        name: "services",
+        compatibilityDate: "2026-07-01",
+        manifest: {
+          mainModule: "index.js",
+          modules: {
+            "index.js": {
+              type: "esm",
+              contents: readFileSync("tests/workers/services.js", "utf8"),
+            },
+          },
+        },
+      },
     },
   ],
 });
