@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.6](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.5...v0.1.6) (2026-12-21)
+
+
+### Build and Packaging
+
+* **deps-dev:** bump the eslint group with 4 updates ([c0896bc](https://github.com/videoq-jp/langchainjs-cloudflare/commit/c0896bc3407eb9a076d6fe08a4994751ad9c6de7))
+* **deps-dev:** bump the eslint group with 4 updates ([c2f30b8](https://github.com/videoq-jp/langchainjs-cloudflare/commit/c2f30b8fdbb6bbb39b81569279ee9541ff219027))
+* **deps-dev:** bump the npm-minor group with 2 updates ([f038904](https://github.com/videoq-jp/langchainjs-cloudflare/commit/f03890441bbe56509011e6058ca60bfd7293563a))
+* **deps-dev:** bump the npm-minor group with 2 updates ([9a1d379](https://github.com/videoq-jp/langchainjs-cloudflare/commit/9a1d37919f6b13210aff882dca5b5c0c16808a9f))
+* **deps-dev:** bump the npm-patch group with 4 updates ([f542a2f](https://github.com/videoq-jp/langchainjs-cloudflare/commit/f542a2faa26def7d8b7d677a9a181d692071451e))
+* **deps-dev:** bump the npm-patch group with 4 updates ([37cba0d](https://github.com/videoq-jp/langchainjs-cloudflare/commit/37cba0deeb48fd19c55191b79a07d07476d44d9d))
+* **deps:** bump the github-actions group with 4 updates ([384cf95](https://github.com/videoq-jp/langchainjs-cloudflare/commit/384cf956e947c53aad9b0b39ca194c9ca9e39a2c))
+* **deps:** bump the github-actions group with 4 updates ([1d34032](https://github.com/videoq-jp/langchainjs-cloudflare/commit/1d34032328014a6970c3e4c18a1ce90beb69e5c8))
+
 ## [0.1.5](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.4...v0.1.5) (2026-12-14)
 
 
