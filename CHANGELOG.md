@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.7](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.6...v0.1.7) (2026-12-21)
+
+
+### Bug Fixes
+
+* resolve dependency update against main ([#30](https://github.com/videoq-jp/langchainjs-cloudflare/issues/30)) ([0ba8b4c](https://github.com/videoq-jp/langchainjs-cloudflare/commit/0ba8b4c7b8c8aacdb9a04d0912bf4bb52d3c86ae))
+
+
+### Build and Packaging
+
+* **deps-dev:** bump miniflare from 4.20260730.0 to 5.20261208.1 ([156da8b](https://github.com/videoq-jp/langchainjs-cloudflare/commit/156da8b1d77acdf362828e1fa4e8f2170aca5c93))
+
 ## [0.1.6](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.5...v0.1.6) (2026-12-21)
 
 
