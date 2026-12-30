@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.8...v0.1.9) (2026-12-30)
+
+
+### Build and Packaging
+
+* **deps-dev:** bump minimatch from 11.0.10 to 11.0.31 ([b9d81c7](https://github.com/videoq-jp/langchainjs-cloudflare/commit/b9d81c7619c7dccae78bd04fd087180aee8e3865))
+* **deps-dev:** bump minimatch from 11.0.10 to 11.0.31 ([74d4ec4](https://github.com/videoq-jp/langchainjs-cloudflare/commit/74d4ec4430ee3e7188f8e647695040da40a55495))
+
 ## [0.1.8](https://github.com/videoq-jp/langchainjs-cloudflare/compare/v0.1.7...v0.1.8) (2026-12-28)
 
 
